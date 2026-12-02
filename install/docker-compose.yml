@@ -68,7 +68,7 @@ services:
 
   # Plain http on your network: http://<server-ip>:3100 (COMPOSE_PROFILES=http).
   http:
-    image: caddy:2.8-alpine
+    image: caddy:2.11-alpine
     profiles: [http]
     restart: unless-stopped
     command: ["caddy", "reverse-proxy", "--from", ":3100", "--to", "app:3000", "--header-up", "X-Real-IP: {remote_host}"]
@@ -84,7 +84,7 @@ services:
   # ports 80/443 free. Caddy gets and renews the certificate by itself. No access log is kept (player URLs
   # carry passwords).
   https:
-    image: caddy:2.8-alpine
+    image: caddy:2.11-alpine
     profiles: [https]
     restart: unless-stopped
     command: ["caddy", "reverse-proxy", "--from", "${DOMAIN:-localhost}", "--to", "app:3000", "--header-up", "X-Real-IP: {remote_host}"]
