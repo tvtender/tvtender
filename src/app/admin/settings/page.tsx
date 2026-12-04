@@ -15,7 +15,8 @@ import { timeAgo } from "@/lib/status";
 import { appVersion } from "@/lib/version";
 import { createGroup, deleteGroup, renameGroup } from "../users/group-actions";
 import { isWindowsInstall, UPDATE_COMMAND, updateState, windowsSetupUrl } from "@/lib/updates";
-import { checkUpdatesNow, saveAutoCheck, saveGuideSettings } from "./actions";
+import { tvAppsOn } from "@/lib/tv-apps";
+import { checkUpdatesNow, saveAutoCheck, saveGuideSettings, saveTvApps } from "./actions";
 
 const NOTICES: Record<string, [string, "success" | "info"]> = {
   guide: ["Guide settings saved. Every playlist is matched again within a minute or two; check Guide matches afterwards.", "success"],
@@ -28,6 +29,9 @@ const NOTICES: Record<string, [string, "success" | "info"]> = {
   autoOn: ["Monthly update check turned on, and checked just now.", "success"],
   autoOff: ["Monthly update check turned off. Nothing is sent to GitHub unless you click Check for updates.", "success"],
   updatesSame: ["No change to the update setting.", "info"],
+  appsOn: ["TV Tender apps turned on. Create a setup code from a player's details on People.", "success"],
+  appsOff: ["TV Tender apps turned off. Unused setup codes no longer work; TVs already set up keep working.", "success"],
+  appsSame: ["No change to the TV Tender apps setting.", "info"],
 };
 const ERRORS: Record<string, string> = {
   days: "Enter the days of guide to keep (1 to 14).",
@@ -39,13 +43,14 @@ const small = { fontSize: "13px" } as const;
 export default async function SettingsPage({ searchParams }: { searchParams: Promise<{ ok?: string; error?: string }> }) {
   await requireAdmin();
   const { ok, error } = await searchParams;
-  const [guide, alerts, groups, publicUrl, upd, net] = await Promise.all([
+  const [guide, alerts, groups, publicUrl, upd, net, tvApps] = await Promise.all([
     loadGuideSettings(),
     alertSettings(),
     db.userGroup.findMany({ orderBy: { name: "asc" }, include: { _count: { select: { users: true } } } }),
     Promise.resolve(process.env.PUBLIC_URL?.replace(/\/+$/, "") || null),
     updateState(),
     readStatus(),
+    tvAppsOn(),
   ]);
 
   // Ignore words: how many channel names contain each (as text), with one example and how it now reads.
@@ -73,6 +78,7 @@ export default async function SettingsPage({ searchParams }: { searchParams: Pro
           <a href="#alerts">Alerts</a>
           <a href="#groups">Groups</a>
           <a href="#network">Network</a>
+          <a href="#apps">Apps</a>
           <a href="#updates">Updates</a>
           <a href="#about">About</a>
         </nav>
@@ -232,6 +238,26 @@ export default async function SettingsPage({ searchParams }: { searchParams: Pro
           <Link href="/admin/settings/network" className="button-link secondary">{net ? "Change…" : "Details"}</Link>
         </div>
         )}
+      </div>
+
+      <h2 id="apps">TV Tender apps</h2>
+      <div className="card">
+        <form action={saveTvApps} className="settings-form">
+          <label className="setting-row">
+            <span>
+              Use TV Tender apps
+              <span className="sub">
+                On: a player&apos;s details on People get a <strong>Create setup code</strong> button, and the TV Tender app can
+                find this server on your home network. Off: no setup codes, and any unused ones stop working. TVs already set
+                up keep working, and so do TiviMate, Smarters and other players.
+              </span>
+            </span>
+            <input type="checkbox" className="switch" role="switch" name="tvApps" defaultChecked={tvApps} aria-label="Use TV Tender apps" />
+          </label>
+          <div className="row-form" style={{ justifyContent: "flex-end" }}>
+            <SubmitButton className="secondary" pendingText="Saving…">Save</SubmitButton>
+          </div>
+        </form>
       </div>
 
       <h2 id="updates">Updates</h2>

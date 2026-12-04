@@ -7,6 +7,8 @@ import { AutoSubmitSelect } from "@/components/AutoSubmitSelect";
 import { Menu } from "@/components/Menu";
 import { MessageBar } from "@/components/MessageBar";
 import { PlayerLoginDetails } from "@/components/PlayerLoginDetails";
+import { TvAppSetup } from "@/components/TvAppSetup";
+import { tvAppsOn } from "@/lib/tv-apps";
 import { RowDisclosure } from "@/components/RowDisclosure";
 import { Dot, SourceStatus, Status, type Tone } from "@/components/Status";
 import { appName, deviceHint, ONLINE_MS } from "@/lib/activity";
@@ -35,6 +37,7 @@ const ERRORS: Record<string, string> = {
   confirmDelete: "Tick the box to confirm deleting that person.",
   hasPlayers: "Players use that playlist, so it can't change owner. Move or revoke them first.",
   owner: "That person doesn't exist any more.",
+  appsOff: "TV Tender apps are off. Turn them on in Settings → TV Tender apps first.",
 };
 const NOTICES: Record<string, string> = {
   created: "Person added.",
@@ -48,6 +51,8 @@ const NOTICES: Record<string, string> = {
   unassigned: "Playlist moved back to the unassigned pool.",
   moved: "Playlist changed. The player keeps the same login and picks up the new channels the next time the app reloads its list; channel numbers may change.",
   movedClaimed: "Playlist given to them and the player switched to it. The player keeps the same login and picks up the new channels the next time the app reloads its list; channel numbers may change.",
+  appCode: "Setup code created. Text the server address and code below to whoever sets up the TV; it works once, for 7 days.",
+  appCodeCancelled: "Setup code canceled.",
 };
 
 const ACTIVE_STREAM_MS = 15 * 60_000;
@@ -60,7 +65,7 @@ export default async function PeoplePage({
 }) {
   const admin = await requireAdmin();
   const { error, ok, tv, n, fixes, ids, group: filter = "" } = await searchParams;
-  const [unassigned, allUsers, { idleDays, expiryDays }, groups] = await Promise.all([
+  const [unassigned, allUsers, { idleDays, expiryDays }, groups, tvApps] = await Promise.all([
     db.source.findMany({ where: { ownerUserId: null }, orderBy: { createdAt: "asc" }, select: { id: true, name: true, enabled: true } }),
     db.user.findMany({
       orderBy: { createdAt: "asc" },
@@ -100,6 +105,7 @@ export default async function PeoplePage({
     }),
     alertSettings(),
     db.userGroup.findMany({ orderBy: { name: "asc" }, select: { id: true, name: true } }),
+    tvAppsOn(),
   ]);
   const now = Date.now();
 
@@ -497,6 +503,7 @@ export default async function PeoplePage({
                   >
                     <div style={{ display: "grid", gap: "8px" }}>
                         <PlayerLoginDetails login={l} />
+                        {tvApps && <TvAppSetup login={l} />}
                         <table>
                           <tbody>
                             <tr>

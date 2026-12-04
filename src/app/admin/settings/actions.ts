@@ -58,3 +58,22 @@ export async function saveAutoCheck(formData: FormData) {
   revalidatePath("/admin", "layout");
   redirect(`/admin/settings?ok=${autoCheck ? "autoOn" : "autoOff"}#updates`);
 }
+
+/** Settings → TV Tender apps → "Use TV Tender apps". Turning it off cancels every unused setup code. */
+export async function saveTvApps(formData: FormData) {
+  const admin = await requireAdmin();
+  const tvApps = formData.get("tvApps") === "on";
+  const before = await db.appSettings.findUnique({ where: { id: 1 }, select: { tvApps: true } });
+  if ((before?.tvApps ?? false) === tvApps) redirect("/admin/settings?ok=appsSame#apps");
+  await db.appSettings.upsert({ where: { id: 1 }, create: { id: 1, tvApps }, update: { tvApps } });
+  if (!tvApps) {
+    await db.playerLogin.updateMany({
+      where: { appCodeHash: { not: null } },
+      data: { appCodeHash: null, appCodeEnc: null, appCodeExpiresAt: null },
+    });
+  }
+  await audit(admin.userId, "settings.apps", undefined, { tvApps });
+  revalidatePath("/admin/settings");
+  revalidatePath("/admin/users");
+  redirect(`/admin/settings?ok=${tvApps ? "appsOn" : "appsOff"}#apps`);
+}

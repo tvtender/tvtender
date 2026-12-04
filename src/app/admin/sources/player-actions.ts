@@ -14,6 +14,7 @@ import { requestGuideRefresh } from "@/lib/epg/refresh";
 import { isSyncRunning, startChannelSync } from "@/lib/sync";
 import { generatePlayerPassword, generatePlayerUsername } from "@/lib/player";
 import { userLabel } from "@/lib/users";
+import { CODE_DAYS, newSetupCode, normalizeSetupCode, setupCodeHash, tvAppsOn } from "@/lib/tv-apps";
 
 const str = (f: FormData, k: string) => String(f.get(k) ?? "").trim();
 
@@ -259,4 +260,38 @@ export async function setNewCategories(formData: FormData) {
     data: { hideNewCategories: value === "hidden", skipNewCategories: value === "skip" },
   });
   revalidatePath(`/admin/sources/${sourceId}/categories`);
+}
+
+// ---------- TV Tender app setup codes (Settings → TV Tender apps) ----------
+
+/** People → player details → "Create setup code" (or "New code"): replaces any code the player had. */
+export async function createAppCode(formData: FormData) {
+  const admin = await requireAdmin();
+  const id = str(formData, "id");
+  if (!(await tvAppsOn())) redirect("/admin/users?error=appsOff");
+  const code = newSetupCode();
+  const login = await db.playerLogin.update({
+    where: { id, revokedAt: null },
+    data: {
+      appCodeHash: setupCodeHash(normalizeSetupCode(code)!),
+      appCodeEnc: encryptSecret(code),
+      appCodeExpiresAt: new Date(Date.now() + CODE_DAYS * 86_400_000),
+    },
+    select: { id: true, userId: true },
+  });
+  await audit(admin.userId, "player_login.app_code", login.id);
+  redirect(`/admin/users?ok=appCode&tv=${login.id}#user-${login.userId}`);
+}
+
+/** People → player details → "Cancel code". */
+export async function cancelAppCode(formData: FormData) {
+  const admin = await requireAdmin();
+  const id = str(formData, "id");
+  const login = await db.playerLogin.update({
+    where: { id },
+    data: { appCodeHash: null, appCodeEnc: null, appCodeExpiresAt: null },
+    select: { id: true, userId: true },
+  });
+  await audit(admin.userId, "player_login.app_code_cancel", login.id);
+  redirect(`/admin/users?ok=appCodeCancelled&tv=${login.id}#user-${login.userId}`);
 }

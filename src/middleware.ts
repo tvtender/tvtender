@@ -3,7 +3,7 @@ import { NextResponse, type NextRequest } from "next/server";
 // Cheap gate only: redirects requests without a session cookie to /login.
 // Real validation (expiry, disabled users, roles) happens server-side in src/lib/auth.ts.
 // "/network/keep": keeping a network change from its new address, before signing in there (needs the change's id).
-const PUBLIC_PATHS = ["/login", "/setup", "/network/keep", "/api/health", "/player_api.php", "/get.php", "/xmltv.php"];
+const PUBLIC_PATHS = ["/login", "/setup", "/network/keep", "/api/health", "/api/tv", "/player_api.php", "/get.php", "/xmltv.php"];
 // Player endpoints authenticate with their own credentials (src/lib/player.ts).
 // Note "/live/" with a slash: the /live web page itself stays behind the session check.
 const PUBLIC_PREFIXES = ["/live/", "/timeshift/", "/movie/", "/series/"];

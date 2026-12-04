@@ -718,3 +718,12 @@ label.radio-card .sub { grid-column: 1 / -1; font-size: 12px; color: var(--muted
 .network-countdown { font-variant-numeric: tabular-nums; color: var(--text); }
 .network-addresses { list-style: none; padding: 0; margin: 0; display: grid; gap: 4px; }
 .network-addresses li { display: flex; gap: 8px; flex-wrap: wrap; }
+
+/* People → player details: TV Tender app setup code (Settings → TV Tender apps) */
+.app-setup { padding: 12px 14px; border: 1px solid var(--border); border-radius: var(--radius-lg); background: rgba(255, 255, 255, 0.02); }
+.app-setup-head { display: flex; flex-wrap: wrap; gap: 4px 10px; align-items: baseline; font-size: 13px; margin-bottom: 10px; }
+.app-setup-code { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 18px; }
+.app-setup-code .big { font-family: ui-monospace, Consolas, monospace; font-size: 26px; font-weight: 700; letter-spacing: 0.12em; }
+.app-setup-meta { font-size: 12px; color: var(--muted); line-height: 1.5; }
+.app-setup-line { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-top: 8px; }
+.app-setup-line pre { margin: 0; font-family: ui-monospace, Consolas, monospace; font-size: 13px; background: var(--field); border: 1px solid var(--stroke); border-radius: 6px; padding: 6px 10px; white-space: pre-wrap; overflow-wrap: anywhere; }
