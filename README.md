@@ -23,7 +23,8 @@ a channel they get a redirect and stream straight from the provider. A Raspberry
 ## Install
 
 You need a Linux machine that stays on (a small VPS, a home server, a Raspberry Pi 4 or 5) with
-[Docker](https://docs.docker.com/engine/install/) and its Compose plugin. Then:
+[Docker](https://docs.docker.com/engine/install/) and its Compose plugin. On Proxmox, see
+[docs/proxmox.md](docs/proxmox.md) for the container to create first. Then:
 
 ```sh
 curl -fsSL https://github.com/tvtender/tvtender/releases/latest/download/install.sh | sh
