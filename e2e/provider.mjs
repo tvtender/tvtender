@@ -124,6 +124,17 @@ export function startProvider(port) {
       return res.end(`<?xml version="1.0"?><tv><channel id="NHL.Network.USA.us"><display-name>NHL Network USA</display-name></channel>` +
         `<programme start="${xmltvTime(-1)}" stop="${xmltvTime(1)}" channel="NHL.Network.USA.us"><title>NHL Tonight</title></programme></tv>`);
     }
+    // A feed to preview (Admin → EPG → Preview): a guide for the plain M3U's Local News, which has none, and CNN
+    // again (a backup only). NHL Network is in it too, but it's set to "No guide" by then, so it must not count.
+    if (u.pathname === "/preview.xml") {
+      res.setHeader("content-type", "application/xml");
+      return res.end(`<?xml version="1.0"?><tv><channel id="LocalNews.preview"><display-name>Local News</display-name></channel>` +
+        `<channel id="NHLNetwork.preview"><display-name>NHL Network</display-name></channel>` +
+        `<channel id="CNN.preview"><display-name>CNN</display-name></channel>` +
+        `<programme start="${xmltvTime(-1)}" stop="${xmltvTime(1)}" channel="LocalNews.preview"><title>Local News at Six</title></programme>` +
+        `<programme start="${xmltvTime(-1)}" stop="${xmltvTime(1)}" channel="NHLNetwork.preview"><title>NHL Now</title></programme>` +
+        `<programme start="${xmltvTime(-1)}" stop="${xmltvTime(1)}" channel="CNN.preview"><title>CNN Newsroom</title></programme></tv>`);
+    }
     if (u.pathname === "/plain.m3u") {
       return res.end(`#EXTM3U\n#EXTINF:-1 group-title="Local",Local News\n${base}/stream/1.ts\n#EXTINF:-1 group-title="Local",Weather\n${base}/stream/2.ts\n`);
     }

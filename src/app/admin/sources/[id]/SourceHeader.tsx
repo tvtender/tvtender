@@ -23,6 +23,8 @@ const ERRORS: Record<string, string> = {
   urls: "Enter at least one server URL.",
   confirm: "Tick the confirmation box to delete.",
   epgurl: "Enter a valid http(s) XMLTV URL.",
+  previewbusy: "Another feed preview is still running. Try again when it's done.",
+  previewrefreshing: "The guide is refreshing. Preview the feed when it's done.",
   epgbuiltin: "The provider's own guide can't be deleted. Disable it instead.",
   playlisturl: "Enter the playlist's full http(s) URL.",
   name: "Enter a name.",

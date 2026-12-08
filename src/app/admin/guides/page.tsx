@@ -10,7 +10,9 @@ import { FeedTable } from "@/components/FeedTable";
 import { GuideCoverage, hasBreakdown, sumStats, type GuideStats } from "@/components/GuideCoverage";
 import { timeAgo } from "@/lib/status";
 import { AutoRefresh } from "../sources/AutoRefresh";
-import { addFeed, refreshGuideNow } from "./actions";
+import { addFeed, previewFeed, refreshGuideNow } from "./actions";
+import { previewState } from "@/lib/epg/preview";
+import { FeedPreviewCard } from "@/components/FeedPreview";
 import { SubmitButton } from "@/components/SubmitButton";
 import { duration, GuideProgress } from "@/components/GuideProgress";
 
@@ -18,6 +20,7 @@ export default async function GuidesPage({ searchParams }: { searchParams: Promi
   await requireAdmin();
   const { ok, error, feed } = await searchParams;
   const status = guideStatus();
+  const preview = previewState(null);
 
   const [shared, sources] = await Promise.all([
     db.epgSource.findMany({ where: { sourceId: null }, orderBy: [{ priority: "asc" }, { id: "asc" }] }),
@@ -72,6 +75,8 @@ export default async function GuidesPage({ searchParams }: { searchParams: Promi
       {ok === "epg" && <MessageBar tone="success">Feed added. Click Refresh now to load it.</MessageBar>}
       {ok === "epgedit" && <MessageBar tone="success">Feed saved. A new time shift is applied at the next guide refresh (within a few minutes).</MessageBar>}
       {error === "epgurl" && <MessageBar tone="error">Enter a valid http(s) XMLTV URL.</MessageBar>}
+      {error === "previewbusy" && <MessageBar tone="warning">Another feed preview is still running. Try again when it&apos;s done.</MessageBar>}
+      {error === "previewrefreshing" && <MessageBar tone="warning">The guide is refreshing. Preview the feed when it&apos;s done.</MessageBar>}
 
       <h2>Matching per playlist</h2>
       {(() => {
@@ -123,7 +128,8 @@ export default async function GuidesPage({ searchParams }: { searchParams: Promi
         <form action={addFeed} className="inline">
           <input name="name" placeholder="Name (optional)" maxLength={80} aria-label="Feed name" />
           <input name="url" type="url" required placeholder="XMLTV URL (.xml or .xml.gz)" aria-label="XMLTV URL" style={{ flex: 1, minWidth: 260 }} />
-          <SubmitButton className="secondary" pendingText="Adding…">Add feed</SubmitButton>
+          <SubmitButton className="secondary" formAction={previewFeed} pendingText="Starting…" title="See what this feed would add before adding it">Preview</SubmitButton>
+          <SubmitButton className="secondary" shared pendingText="Adding…">Add feed</SubmitButton>
         </form>
         {presets.length > 0 && (
           <form action={addFeed} className="inline presets">
@@ -133,13 +139,15 @@ export default async function GuidesPage({ searchParams }: { searchParams: Promi
                 <option key={p.key} value={p.key}>{p.name} ({p.size})</option>
               ))}
             </select>
-            <SubmitButton className="secondary" pendingText="Adding…">Add free feed</SubmitButton>
+            <SubmitButton className="secondary" formAction={previewFeed} pendingText="Starting…" title="See what this feed would add before adding it">Preview</SubmitButton>
+            <SubmitButton className="secondary" shared pendingText="Adding…">Add free feed</SubmitButton>
           </form>
         )}
         <p className="muted" style={{ margin: "6px 0 0", fontSize: "12px" }}>
           Used by every playlist after its own feeds (set on each playlist&apos;s page); earlier feeds win.
         </p>
       </div>
+      {preview && <FeedPreviewCard preview={preview} />}
     </>
   );
 }

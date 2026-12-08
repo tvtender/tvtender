@@ -47,7 +47,7 @@ export function guideStatus() {
 
 const msg = (err: unknown) => (err instanceof Error ? err.message : String(err)).slice(0, 500);
 
-type FeedRow = { id: string; name: string; url: string | null; sourceId: string | null; priority: number };
+export type FeedRow = { id: string; name: string; url: string | null; sourceId: string | null; priority: number };
 
 /** Feeds a source uses, in priority order: its own first, then shared ones. */
 export async function feedsForSource(sourceId: string): Promise<FeedRow[]> {
@@ -59,7 +59,19 @@ export async function feedsForSource(sourceId: string): Promise<FeedRow[]> {
   return [...own, ...shared];
 }
 
-async function loadFeedChannels(feeds: FeedRow[]): Promise<FeedChannel[]> {
+/** A feed preview (preview.ts) is downloading or matching: scheduled refreshes wait for it (memory). */
+let previewing = false;
+/** Refresh now was clicked during a preview: it starts when the preview ends. */
+let afterPreview = false;
+export const setPreviewing = (on: boolean) => {
+  previewing = on;
+  if (!on && afterPreview) {
+    afterPreview = false;
+    startGuideRefresh();
+  }
+};
+
+export async function loadFeedChannels(feeds: FeedRow[]): Promise<FeedChannel[]> {
   const out: FeedChannel[] = [];
   for (const f of feeds) {
     const rows = await db.epgChannel.findMany({ where: { epgSourceId: f.id }, select: { xmltvId: true, name: true } });
@@ -187,6 +199,10 @@ async function storeProgrammes(feedId: string, path: string, wanted: Set<string>
 export async function refreshGuides(): Promise<void> {
   if (running) {
     rerun = true;
+    return;
+  }
+  if (previewing) {
+    afterPreview = true;
     return;
   }
   running = true;
@@ -337,7 +353,7 @@ export async function requestGuideRefresh(sourceId: string) {
 
 /** Called from the scheduler tick. */
 export async function runDueGuides() {
-  if (running) return;
+  if (running || previewing) return;
   const requested = await db.source.findFirst({
     where: { guideRequestedAt: { lt: new Date(Date.now() - REQUEST_DEBOUNCE_MS) } },
     select: { id: true },

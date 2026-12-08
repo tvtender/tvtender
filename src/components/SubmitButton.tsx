@@ -1,6 +1,7 @@
 "use client";
 
 import { LoaderCircle } from "lucide-react";
+import { useEffect, useState } from "react";
 import { useFormStatus } from "react-dom";
 
 /**
@@ -14,6 +15,8 @@ export function SubmitButton({
   disabled,
   title,
   confirm,
+  formAction,
+  shared,
 }: {
   children: React.ReactNode;
   pendingText?: string;
@@ -22,11 +25,23 @@ export function SubmitButton({
   title?: string;
   /** Asks first; the form isn't sent unless the admin agrees. */
   confirm?: string;
+  /** Runs this action instead of the form's own, e.g. Preview next to Add. */
+  formAction?: (formData: FormData) => void | Promise<void>;
+  /** The form has more than one button: only the clicked one shows busy. Implied by formAction. */
+  shared?: boolean;
 }) {
-  const { pending } = useFormStatus();
+  const status = useFormStatus();
+  const [clicked, setClicked] = useState(false);
+  useEffect(() => {
+    if (!status.pending) setClicked(false);
+  }, [status.pending]);
+  const pending = status.pending && (formAction || shared ? clicked : true);
   return (
-    <button type="submit" className={className} disabled={disabled || pending} aria-busy={pending} title={title}
-      onClick={confirm ? (e) => { if (!window.confirm(confirm)) e.preventDefault(); } : undefined}>
+    <button type="submit" formAction={formAction} className={className} disabled={disabled || status.pending} aria-busy={pending} title={title}
+      onClick={(e) => {
+        if (confirm && !window.confirm(confirm)) return e.preventDefault();
+        setClicked(true);
+      }}>
       {pending ? (
         <>
           <LoaderCircle size={14} className="spin" aria-hidden="true" /> {pendingText}

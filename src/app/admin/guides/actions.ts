@@ -7,6 +7,7 @@ import { audit } from "@/lib/audit";
 import { requireAdmin } from "@/lib/auth";
 import { db } from "@/lib/db";
 import { GUIDE_PRESETS } from "@/lib/epg/presets";
+import { clearPreview, startPreview } from "@/lib/epg/preview";
 import { feedsForSource, requestGuideRefresh, startGuideRefresh } from "@/lib/epg/refresh";
 
 const str = (f: FormData, k: string) => String(f.get(k) ?? "").trim();
@@ -26,8 +27,8 @@ async function nextPriority(sourceId: string | null) {
   return (max._max.priority ?? 0) + 1;
 }
 
-export async function addFeed(formData: FormData) {
-  const admin = await requireAdmin();
+/** The feed a form names (typed URL or a preset), or a redirect back with an error. */
+function feedFromForm(formData: FormData) {
   const sourceId = str(formData, "sourceId") || null;
   const preset = GUIDE_PRESETS.find((p) => p.key === str(formData, "preset"));
   const url = preset?.url ?? str(formData, "url");
@@ -40,12 +41,34 @@ export async function addFeed(formData: FormData) {
     redirect(`${back}?error=epgurl#guide`);
   }
   if (parsed.protocol !== "http:" && parsed.protocol !== "https:") redirect(`${back}?error=epgurl#guide`);
-  const exists = await db.epgSource.findFirst({ where: { sourceId, url: parsed.toString() } });
+  return { sourceId, url: parsed.toString(), name, back };
+}
+
+export async function addFeed(formData: FormData) {
+  const admin = await requireAdmin();
+  const { sourceId, url, name, back } = feedFromForm(formData);
+  const exists = await db.epgSource.findFirst({ where: { sourceId, url } });
   if (!exists) {
-    await db.epgSource.create({ data: { sourceId, name, url: parsed.toString(), priority: await nextPriority(sourceId) } });
+    await db.epgSource.create({ data: { sourceId, name, url, priority: await nextPriority(sourceId) } });
     await audit(admin.userId, "epg.add", sourceId ?? "shared", { name });
   }
+  clearPreview(sourceId);
   redirect(`${back}?ok=epg#guide`);
+}
+
+/** Preview → downloads and matches the feed in the background; the page shows the result (preview.ts). */
+export async function previewFeed(formData: FormData) {
+  await requireAdmin();
+  const { sourceId, url, name, back } = feedFromForm(formData);
+  const why = startPreview(url, name, sourceId);
+  redirect(why ? `${back}?error=preview${why}#guide` : `${back}#preview`);
+}
+
+export async function dismissFeedPreview(formData: FormData) {
+  await requireAdmin();
+  const sourceId = str(formData, "sourceId") || null;
+  clearPreview(sourceId);
+  redirect(`${feedPage(sourceId)}#guide`);
 }
 
 export async function toggleFeed(formData: FormData) {

@@ -738,7 +738,7 @@ export async function runChecks({ base: B, provider: PROV, shotsDir: SHOTS, chan
     const add = page.locator('form:has(input[name="url"][type="url"])').first();
     await add.locator('input[name="name"]').fill("Extra guide");
     await add.locator('input[name="url"]').fill(`${PROV}/extra.xml`);
-    await add.locator('button[type="submit"]').click();
+    await add.locator('button:has-text("Add feed")').click();
     await page.waitForURL(/ok=epg/);
     await refresh();
     expect(!(await (await admin.request.get(`${B}/xmltv.php?${q}`)).text()).includes("NHL.Network.USA.us"), "matched before Apply");
@@ -979,6 +979,65 @@ export async function runChecks({ base: B, provider: PROV, shotsDir: SHOTS, chan
     await page.locator(".feed-row", { hasText: "Test feed" }).waitFor({ state: "detached", timeout: 10000 }).catch(() => {});
     expect((await page.locator(".feed-row", { hasText: "Test feed" }).count()) === 0, "feed not deleted");
     return `${rows} playlist row(s); feed added and deleted`;
+  });
+  await step("Preview a guide feed: what it would add, nothing stored until Add this feed", async () => {
+    await page.goto(`${B}/admin/guides`);
+    const feeds = await page.locator(".feed-row").count();
+    await page.fill('input[aria-label="Feed name"]', "Sample guide");
+    await page.fill('input[aria-label="XMLTV URL"]', `${PROV}/preview.xml`);
+    await page.getByRole("button", { name: "Preview", exact: true }).first().click();
+    const card = page.locator("#preview");
+    await card.waitFor({ timeout: 15000 });
+    await until(async () => {
+      await page.reload();
+      return /Add this feed/.test(await card.innerText());
+    }, "preview didn't finish", 60_000);
+    const t = await card.innerText();
+    expect(/^Preview\s+Sample guide/.test(t.trim()), `card title: ${t.slice(0, 80)}`);
+    const stats = await card.locator(".preview-stats .stat").allInnerTexts();
+    const first = (x) => Number((x ?? "").trim().split(/\s+/)[0].replace(/,/g, ""));
+    const added = first(stats[0]);
+    const backup = first(stats[1]);
+    expect(added >= 1, `new guides: ${t.replace(/\s+/g, " ").slice(0, 600)}`);
+    expect(backup >= 1, `backup only: ${stats[1]}`);
+    const sample = await card.locator("tr", { hasText: "Local News at Six" }).innerText().catch(() => "");
+    expect(/^Local News[\s\S]*Local News[\s\S]*Local News at Six/.test(sample.trim()), `sample row: ${t.replace(/\s+/g, " ").slice(0, 500)}`);
+    expect(!/CNN Newsroom/.test(t), "a backup-only channel listed as new");
+    expect(!/NHL Now/.test(t), "a channel set to No guide listed as new");
+    expect((await page.locator(".feed-row").count()) === feeds, "feed stored before Add");
+    await shot("10b-epg-preview");
+    await card.getByRole("button", { name: "Add this feed" }).click();
+    await page.waitForURL(/ok=epg/);
+    const row = page.locator(".feed-row", { hasText: "Sample guide" });
+    await row.waitFor({ timeout: 10000 }).catch(() => {});
+    expect((await row.count()) === 1, "Add this feed didn't add it");
+    expect((await page.locator("#preview").count()) === 0, "preview still shown after adding");
+    await row.locator("details.menu > summary").click();
+    await row.locator('button:has-text("Delete")').click();
+    await page.locator(".feed-row", { hasText: "Sample guide" }).waitFor({ state: "detached", timeout: 10000 }).catch(() => {});
+
+    // On a playlist's page: only that playlist counts. Alice has no Local News, CNN already has a guide and
+    // NHL Network is set to No guide, so nothing new. Cancel drops the preview and adds nothing.
+    await page.goto(`${B}/admin/sources/${alice}#guide`);
+    const own = await page.locator(".feed-row").count();
+    const form = page.locator('form:has(input[name="url"][type="url"])').first();
+    await form.locator('input[name="url"]').fill(`${PROV}/preview.xml`);
+    await form.getByRole("button", { name: "Preview", exact: true }).click();
+    await until(async () => {
+      await page.goto(`${B}/admin/sources/${alice}#preview`);
+      return /Add this feed/.test(await page.locator("#preview").innerText().catch(() => ""));
+    }, "playlist preview didn't finish", 60_000);
+    const pt = await page.locator("#preview").innerText();
+    expect(/No channel would get a new guide from this feed/.test(pt), `playlist preview: ${pt.replace(/\s+/g, " ").slice(0, 400)}`);
+    expect(!/Channels on TVs/.test(pt), "per-playlist table shown for one playlist");
+    expect(/after this playlist.s other feeds and before the shared ones/.test(pt), "playlist feed order line");
+    await page.locator("#preview").scrollIntoViewIfNeeded();
+    await shot("10c-playlist-preview");
+    await page.locator("#preview").getByRole("button", { name: "Cancel" }).click();
+    await page.locator("#preview").waitFor({ state: "detached", timeout: 10000 }).catch(() => {});
+    expect((await page.locator("#preview").count()) === 0, "preview still shown after Cancel");
+    expect((await page.locator(".feed-row").count()) === own, "Cancel added a feed");
+    return `${added} new, ${backup} backup only; added from the preview, then deleted; playlist preview: nothing new, cancelled`;
   });
   await step("EPG refresh shows its progress (steps, bar, menu spinner), then how it went", async () => {
     await fetch(`${PROV}/__slowguide?ms=8000`);

@@ -14,7 +14,9 @@ import { assignSource } from "../actions";
 import { SourceHeader } from "./SourceHeader";
 import { FeedTable } from "@/components/FeedTable";
 import { GuideCoverage, type GuideStats } from "@/components/GuideCoverage";
-import { addFeed, refreshGuideNow } from "@/app/admin/guides/actions";
+import { addFeed, previewFeed, refreshGuideNow } from "@/app/admin/guides/actions";
+import { previewState } from "@/lib/epg/preview";
+import { FeedPreviewCard } from "@/components/FeedPreview";
 import { userLabel } from "@/lib/users";
 import { SubmitButton } from "@/components/SubmitButton";
 import { streamsInUse } from "@/lib/streams";
@@ -255,12 +257,17 @@ export default async function SourceDetail({
           <input type="hidden" name="sourceId" value={id} />
           <input name="name" placeholder="Name (optional)" maxLength={80} aria-label="Feed name" />
           <input name="url" type="url" required placeholder="XMLTV URL (.xml or .xml.gz)" aria-label="XMLTV URL" style={{ flex: 1, minWidth: 260 }} />
-          <SubmitButton className="secondary" pendingText="Adding…">Add feed</SubmitButton>
+          <SubmitButton className="secondary" formAction={previewFeed} pendingText="Starting…" title="See what this feed would add before adding it">Preview</SubmitButton>
+          <SubmitButton className="secondary" shared pendingText="Adding…">Add feed</SubmitButton>
         </form>
         <p className="muted" style={{ margin: "6px 0 0", fontSize: "12px" }}>
           This playlist&apos;s feeds are tried first, then the <Link href="/admin/guides">shared feeds</Link>; earlier feeds win.
         </p>
       </div>
+      {(() => {
+        const preview = previewState(id);
+        return preview ? <FeedPreviewCard preview={preview} /> : null;
+      })()}
 
     </>
   );
