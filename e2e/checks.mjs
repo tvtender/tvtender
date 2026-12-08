@@ -10,7 +10,7 @@ import { chromium } from "playwright";
  *   base: the hub's URL; provider: the fake provider's URL; shotsDir: where screenshots go (ends with
  *   a path separator); channel: "chrome"/"msedge" to use an installed browser, or unset for Playwright's.
  */
-export async function runChecks({ base: B, provider: PROV, shotsDir: SHOTS, channel, phone = false, appLog = () => "", setupCode, admin: firstAdmin }) {
+export async function runChecks({ base: B, provider: PROV, shotsDir: SHOTS, channel, phone = false, appLog = () => "", setupCode, admin: firstAdmin, applier }) {
   fs.mkdirSync(SHOTS, { recursive: true });
   const results = [];
   const problems = [];
@@ -1113,6 +1113,96 @@ export async function runChecks({ base: B, provider: PROV, shotsDir: SHOTS, chan
     await page.locator('form:has(input[name="autoCheck"])').getByRole("button", { name: "Save" }).click();
     await page.waitForURL(/ok=autoOff/);
     return "9.9.0 found and shown with the update command; Home note; monthly check saved on, then off";
+  });
+
+  // ---------- Settings → Network (a stand-in applier: e2e/applier.mjs) ----------
+  const switchButton = () => page.getByRole("button", { name: "Switch to this setup" });
+  const applies = () => applier.seen.filter((a) => a === "apply").length;
+  await step("Settings → Network: current setup; check HTTPS; a wrong password changes nothing; switch and keep", async () => {
+    await page.goto(`${B}/admin/settings#network`);
+    await page.getByText("Home network: TVs only on this network").waitFor();
+    await page.getByRole("link", { name: "Change…" }).click();
+    await page.waitForURL(/\/admin\/settings\/network/);
+    let body = await text();
+    expect(body.includes("http://192.168.1.50:3100"), `no TV address: ${body.slice(0, 300)}`);
+    expect(!(await page.locator(".domain-field").isVisible()), "domain field shown for home network only");
+    await page.getByLabel(/Also in other homes, over HTTPS/).check();
+    expect(await page.locator(".domain-field").isVisible(), "no domain field for HTTPS");
+    await page.fill('input[name="domain"]', "https://LOCALHOST/");
+    await Promise.all([page.waitForURL(/check=1/), page.getByRole("button", { name: "Check this setup" }).click()]);
+    body = await text();
+    expect(body.includes("Ports 80, 443 and 3100 are free"), `no port check: ${body.slice(0, 600)}`);
+    expect(body.includes("forward TCP port 443"), "no router to-do");
+    await shot("10e-network-check");
+
+    const before = applies();
+    await page.fill('input[name="password"]', "not-my-password");
+    await Promise.all([page.waitForURL(/error=password/), switchButton().click()]);
+    await until(async () => (await text()).includes("That password isn't right"), "no password error");
+    expect(applies() === before, "a wrong password still sent a switch");
+
+    await page.fill('input[name="password"]', firstAdmin.password);
+    await Promise.all([page.waitForURL(/switching=/), switchButton().click()]);
+    await page.getByText("Does it work?").waitFor({ timeout: 10_000 });
+    body = await text();
+    expect(/comes back by itself in [45]:\d\d/.test(body), `no countdown: ${body.slice(0, 400)}`);
+    expect(body.includes("https://localhost"), "the new address isn't shown");
+    await shot("10f-network-pending");
+    await page.getByRole("button", { name: "Keep this setup" }).click();
+    await page.getByText("The new setup stays").waitFor({ timeout: 10_000 });
+    await page.goto(`${B}/admin/settings/network`);
+    expect((await text()).includes("Home network: TVs also in other homes, over HTTPS"), "not on the new setup");
+    return "checked, refused a wrong password, switched to HTTPS and kept it";
+  });
+  await step("Network: a port in use blocks; not kept in time it switches back with an alert; Keep from the new address", async () => {
+    await page.goto(`${B}/admin/settings/network`);
+    await page.getByLabel(/Only on this home network/).check();
+    await page.locator("details.port-field summary").click();
+    await page.fill('input[name="port"]', "3200");
+    await Promise.all([page.waitForURL(/check=1/), page.getByRole("button", { name: "Check this setup" }).click()]);
+    expect((await text()).includes("Port 3200 is in use by another program"), "busy port not flagged");
+    expect(await switchButton().isDisabled(), "can switch onto a busy port");
+
+    // Switch, then let the time run out.
+    await page.goto(`${B}/admin/settings/network?setup=home/local&port=3100&check=1#check`);
+    await page.fill('input[name="password"]', firstAdmin.password);
+    await Promise.all([page.waitForURL(/switching=/), switchButton().click()]);
+    await page.getByText("Does it work?").waitFor({ timeout: 10_000 });
+    applier.expire();
+    await page.getByText("Switched back").waitFor({ timeout: 10_000 });
+    expect((await text()).includes("Nobody pressed Keep within 5 minutes"), "no reason");
+    await shot("10g-network-undone");
+    await page.goto(`${B}/admin/settings/network`);
+    expect((await text()).includes("Home network: TVs also in other homes, over HTTPS"), "the previous setup isn't back");
+    await page.goto(`${B}/admin/alerts`);
+    await Promise.all([page.waitForURL(/ok=checked/), page.click('button:has-text("Check now")')]);
+    await page.getByText("A network change was undone").waitFor();
+
+    // Switch again and keep it from the new address, where the admin isn't signed in.
+    await page.goto(`${B}/admin/settings/network?setup=home/local&port=3100&check=1#check`);
+    await page.fill('input[name="password"]', firstAdmin.password);
+    await Promise.all([page.waitForURL(/switching=/), switchButton().click()]);
+    await page.getByText("Does it work?").waitFor({ timeout: 10_000 });
+    const id = new URL(page.url()).searchParams.get("switching");
+    const stranger = await browser.newContext(ctxOpts);
+    const other = await stranger.newPage();
+    watch(other, "keep link");
+    await other.goto(`${B}/network/keep?id=${"0".repeat(32)}`);
+    expect((await other.locator("main").innerText()).includes("Nothing to keep"), "a wrong id offered Keep");
+    await other.goto(`${B}/network/keep?id=${id}`);
+    expect(!other.url().includes("/login"), "the keep link needs a sign-in");
+    await other.getByText("Keep the new network setup?").waitFor();
+    await other.screenshot({ path: `${SHOTS}10h-network-keep-link.png`, fullPage: true });
+    await other.getByRole("button", { name: "Keep this setup" }).click();
+    await other.getByRole("heading", { name: "Kept" }).waitFor({ timeout: 10_000 });
+    await stranger.close();
+    await page.getByText("The new setup stays").waitFor({ timeout: 10_000 });
+
+    // The next change clears the alert.
+    await page.goto(`${B}/admin/alerts`);
+    await Promise.all([page.waitForURL(/ok=checked/), page.click('button:has-text("Check now")')]);
+    expect((await page.locator(".alert-list li:not(.resolved)", { hasText: "A network change was undone" }).count()) === 0, "alert still open");
+    return "busy port blocked; undone after the time ran out (alert); kept from the link";
   });
   await step("How to page", async () => {
     await page.goto(`${B}/admin/help`);

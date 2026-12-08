@@ -5,15 +5,18 @@
 #
 # What it does:
 #   1. checks Docker and the Compose plugin are installed
-#   2. downloads docker-compose.yml and backup.sh from the latest release into ~/tvtender
-#   3. asks two questions (where this server is, where the IPTV players are), checks that setup (domain,
-#      ports, Tailscale) and writes .env with freshly generated secrets. First run only: re-running never
-#      touches your secrets
+#   2. downloads docker-compose.yml, applier.sh and backup.sh from the latest release into ~/tvtender
+#   3. works out the setup and writes .env with freshly generated secrets (first run only: re-running never
+#      touches your secrets). On a home network that needs no questions: TV Tender starts on this network
+#      and you choose anything else (HTTPS, Tailscale) later in Settings → Network. On a VPS it asks how
+#      the players connect, so nothing ever faces the internet without HTTPS. It checks the setup (domain,
+#      ports, Tailscale) before starting
 #   4. pulls the images and starts TV Tender, checks HTTPS works, then prints the addresses and the one-time
 #      setup code
 #
 # Re-running it updates: newest release, newest images, a restart. Your data and settings stay.
-# To change the setup later (e.g. from home network to HTTPS), keeping secrets and data:
+# To change the setup later: Admin → Settings → Network, or from here (asks every question, keeps secrets
+# and data):
 #
 #   curl -fsSL https://github.com/tvtender/tvtender/releases/latest/download/install.sh | sh -s -- --reconfigure
 #
@@ -130,8 +133,10 @@ fetch() { # fetch <file>: from TVTENDER_SRC_DIR (testing) or the release; replac
   mv "$1.new" "$1"
 }
 fetch docker-compose.yml
+fetch applier.sh
 fetch backup.sh
 chmod 700 backup.sh
+chmod 644 applier.sh # runs in the applier container, never on this machine
 
 # 3. The setup: two questions, then checks -----------------------------------------------------------------
 current=""
@@ -142,6 +147,7 @@ if [ -f .env ]; then
   fi
 fi
 asking=""
+auto_home=""
 if [ ! -f .env ] || [ -n "$RECONF" ]; then asking=1; fi
 
 if [ -n "$asking" ]; then
@@ -162,6 +168,16 @@ if [ -n "$asking" ]; then
   players="${PLAYERS:-}"
   if [ -z "$server$players" ] && [ "${DOMAIN+set}" = set ]; then # DOMAIN on its own, as before the questions
     if [ -n "$DOMAIN" ]; then server=vps; players=https; else server=home; players=local; fi
+  fi
+  # A first install on a home network (a private address) needs no questions: start on this network and let
+  # the admin choose the rest in Settings → Network. A public address means a VPS, where plain http would face
+  # the internet, so that still asks.
+  if [ -z "$server$players" ] && [ -z "$RECONF" ]; then
+    case "$(main_ip)" in
+      10.*|192.168.*|172.1[6-9].*|172.2[0-9].*|172.3[01].*)
+        server=home; players=local; auto_home=1 ;;
+      ?*) server=vps ;;
+    esac
   fi
 
   if [ -z "$server" ]; then
@@ -325,7 +341,7 @@ if [ -n "$asking" ]; then
     {
       say "# TV Tender settings. Keep a copy somewhere safe: APP_SECRET is needed to read stored provider logins."
       say "# All options: https://github.com/tvtender/tvtender/blob/main/install/.env.example"
-      say "# Change the setup with the installer's --reconfigure option."
+      say "# Change the setup in Admin → Settings → Network, or with the installer's --reconfigure option."
       say "POSTGRES_PASSWORD=$(secret 32)"
       say "APP_SECRET=$(secret 48)"
       if [ -n "${TVTENDER_IMAGE:-}" ]; then say "TVTENDER_IMAGE=$TVTENDER_IMAGE"; fi
@@ -337,6 +353,12 @@ if [ -n "$asking" ]; then
   if [ "$players" = proxy ]; then fetch Caddyfile.example; fi
 else
   say "  Keeping the existing .env (your secrets and settings)."
+fi
+
+# The applier needs Docker's socket. Only written when it isn't the usual one (e.g. rootless Docker).
+sock=$($DOCKER context inspect --format '{{.Endpoints.docker.Host}}' 2>/dev/null | sed -n 's#^unix://##p')
+if [ -n "$sock" ] && [ "$sock" != /var/run/docker.sock ] && [ "$sock" != "$(env_get DOCKER_SOCK)" ]; then
+  { grep -v '^DOCKER_SOCK=' .env || true; say "DOCKER_SOCK=$sock"; } > .env.new && chmod 600 .env.new && mv .env.new .env
 fi
 
 # 4. Start --------------------------------------------------------------------------------------------
@@ -491,6 +513,12 @@ if [ -n "$asking" ]; then
     say "        sudo systemctl daemon-reload"
   fi
   say "  [ ] Back up $DIR/.env somewhere safe"
+  if [ -n "$auto_home" ]; then
+    say ""
+    say "Set up for this home network. For TVs in other homes (HTTPS or Tailscale), go to"
+    say "Settings → Network after signing in. (A cloud server? Run this again with"
+    say "SERVER=vps and --reconfigure: plain http shouldn't face the internet.)"
+  fi
   case "$setup" in
     home/local) anchor="at-home" ;;
     home/https) anchor="home-server-open-to-the-internet" ;;

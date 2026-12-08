@@ -382,6 +382,7 @@ enum AlertKind {
   IDLE_DEVICE
   MIRROR_DOWN
   STREAMS_FULL
+  NETWORK_UNDONE
 }
 
 /// Admin alerts (src/lib/alerts.ts). One row per problem: opened when first detected, updated while it

@@ -1,4 +1,6 @@
+import Link from "next/link";
 import { Circle, CircleArrowUp, CircleCheck } from "lucide-react";
+import { readStatus, setupLabel } from "@/lib/network";
 import { AlertRules } from "@/components/AlertRules";
 import { MessageBar } from "@/components/MessageBar";
 import { SubmitButton } from "@/components/SubmitButton";
@@ -37,12 +39,13 @@ const small = { fontSize: "13px" } as const;
 export default async function SettingsPage({ searchParams }: { searchParams: Promise<{ ok?: string; error?: string }> }) {
   await requireAdmin();
   const { ok, error } = await searchParams;
-  const [guide, alerts, groups, publicUrl, upd] = await Promise.all([
+  const [guide, alerts, groups, publicUrl, upd, net] = await Promise.all([
     loadGuideSettings(),
     alertSettings(),
     db.userGroup.findMany({ orderBy: { name: "asc" }, include: { _count: { select: { users: true } } } }),
     Promise.resolve(process.env.PUBLIC_URL?.replace(/\/+$/, "") || null),
     updateState(),
+    readStatus(),
   ]);
 
   // Ignore words: how many channel names contain each (as text), with one example and how it now reads.
@@ -69,6 +72,7 @@ export default async function SettingsPage({ searchParams }: { searchParams: Pro
           <a href="#guide">Guide</a>
           <a href="#alerts">Alerts</a>
           <a href="#groups">Groups</a>
+          <a href="#network">Network</a>
           <a href="#updates">Updates</a>
           <a href="#about">About</a>
         </nav>
@@ -200,6 +204,22 @@ export default async function SettingsPage({ searchParams }: { searchParams: Pro
           <input name="name" required maxLength={40} placeholder="New group, e.g. Family" aria-label="New group name" />
           <SubmitButton className="secondary" pendingText="Adding…">+ Add group</SubmitButton>
         </form>
+      </div>
+
+      <h2 id="network">Network</h2>
+      <div className="card">
+        <div className="row-form" style={{ justifyContent: "space-between" }}>
+          <span>
+            {net?.setup ? <strong>{setupLabel(net.setup)}</strong> : <span className="muted">How TVs and you reach this server.</span>}
+            {net?.pending && <span className="badge info" style={{ marginLeft: 8 }}>Change under way</span>}
+            {!net && (
+              <span className="sub muted" style={{ display: "block", ...small }}>
+                To change it here, run the installer again: it adds the small helper that makes the change.
+              </span>
+            )}
+          </span>
+          <Link href="/admin/settings/network" className="button-link secondary">{net ? "Change…" : "Details"}</Link>
+        </div>
       </div>
 
       <h2 id="updates">Updates</h2>

@@ -2,6 +2,12 @@
 
 What changed in each release. Updating: run the installer again (see the README).
 
+## Unreleased
+
+- Settings → Network: choose how TVs reach the server in the browser instead of in the installer (only at home, other homes over HTTPS or Tailscale, or your own reverse proxy). It checks the setup (ports, domain, Cloudflare's orange cloud, Tailscale), lists what to do on the router, and switches after you type your password again. Then you have 5 minutes to press Keep, on the old address or the new one; if you don't, or the new setup doesn't start, the previous one comes back by itself and an alert says why. Shows whether the HTTPS certificate works (#25).
+- Installer: no questions on a home network. TV Tender starts on that network and everything else is chosen in Settings → Network. On a VPS it still asks how players connect, so plain http never faces the internet. `--reconfigure`, `SERVER=`, `PLAYERS=` and `DOMAIN=` work as before.
+- New small container, the applier ([install/applier.sh](install/applier.sh)): the only part of TV Tender with access to Docker. The app only leaves it a request; it checks every request against a fixed list, changes only the setup lines in `.env` (never the secrets) and restarts the containers. Run the installer again to get it.
+
 ## 0.8.5 (2026-12-08)
 
 - Preview a guide feed before adding it: a Preview button next to Add feed (Admin → EPG, the free-feed presets, and a playlist's own feeds). It downloads the feed once and shows how many channels would get a guide, how many already have one (the feed would only be a backup), the feed's size and how far ahead its listings go, a row per playlist and a few examples with what's on now. Then Add this feed or Cancel; nothing is stored until you add it. One preview runs at a time, never alongside a guide refresh (#23, #24).

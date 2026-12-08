@@ -1,12 +1,14 @@
 name: Install test
 
 # Runs install/install.sh on a clean Ubuntu machine with an image built from this commit, the way a new user
-# would: plain http on port 3100, a backup, a re-run as an update, a reinstall over old data, built-in
-# HTTPS (Caddy, DOMAIN=localhost), then --reconfigure to a home server with HTTPS and to home network only.
+# would: no questions on a home network (plain http on port 3100), the applier (Settings → Network) refusing
+# bad requests, switching, keeping and undoing a switch by itself, a backup, a re-run as an update, a
+# reinstall over old data, built-in HTTPS (Caddy, DOMAIN=localhost), then --reconfigure to a home server
+# with HTTPS and to home network only.
 on:
   workflow_dispatch:
   pull_request:
-    paths: ["install/**", "Dockerfile", "docker-entrypoint.sh", "scripts/**", "prisma/**", "src/app/setup/**", ".github/workflows/install-test.yml"]
+    paths: ["install/**", "Dockerfile", "docker-entrypoint.sh", "scripts/**", "prisma/**", "src/app/setup/**", "src/lib/network.ts", ".github/workflows/install-test.yml"]
 
 jobs:
   install:
@@ -22,11 +24,16 @@ jobs:
       - name: Build the image
         run: docker build -t tvtender:test .
 
-      - name: Install (http on port 3100)
-        run: DOMAIN= TVTENDER_DIR=$HOME/tv-http sh install/install.sh | tee http.log
+      - name: Applier request checks
+        run: sh install/test-applier.sh
+
+      - name: Install on a home network (no questions, http on port 3100)
+        run: TVTENDER_DIR=$HOME/tv-http sh install/install.sh | tee http.log
       - name: Check http install
         run: |
           set -eu
+          grep -q "Set up for this home network" http.log
+          grep -q '^TVTENDER_SETUP=home/local$' $HOME/tv-http/.env
           lan=$(hostname -I | awk '{print $1}')
           grep -q "Setup code:  [A-Z0-9]\{4\}-[A-Z0-9]\{4\}" http.log
           test "$(stat -c %a $HOME/tv-http/.env)" = 600
@@ -51,6 +58,93 @@ jobs:
           DOMAIN= TVTENDER_DIR=$HOME/tv-http sh install/install.sh | tee rerun.log
           grep -q "Keeping the existing .env" rerun.log
           test "$before" = "$(sha256sum $HOME/tv-http/.env)"
+      - name: Applier (Settings → Network)
+        run: |
+          set -eu
+          cd $HOME/tv-http
+          # Requests go in the way the app writes them: as the app's user, from inside the app container.
+          req() { docker compose exec -T app sh -c 'cat > /control/request/r.tmp && mv /control/request/r.tmp /control/request/request'; }
+          status() { docker compose exec -T app cat /control/state/status; }
+          wait_for() { # wait_for <grep pattern> [seconds]
+            for i in $(seq 1 ${2:-60}); do status | grep -q "$1" && return 0; sleep 2; done
+            status; echo "timed out waiting for: $1"; exit 1
+          }
+          envsum() { sha256sum .env; }
+          for i in $(seq 1 30); do status > /dev/null 2>&1 && break; sleep 2; done
+          status
+          status | grep -q '^setup=home/local$'
+          status | grep -q '^kind=home$'
+          # The app can't write the state folder.
+          if docker compose exec -T app sh -c 'echo x > /control/state/status' 2>/dev/null; then echo "app wrote state"; exit 1; fi
+
+          before=$(envsum)
+          n=0
+          for r in \
+            'id=00000000000000000000000000000001\naction=apply\nsetup=home/local\nport=3100\nAPP_SECRET=x' \
+            'id=00000000000000000000000000000002\naction=apply\nsetup=vps/https\ndomain=$(touch /tmp/pwned).com' \
+            'id=00000000000000000000000000000003\naction=apply\nsetup=home/local\nport=3100\nPORT=1' \
+            'id=00000000000000000000000000000004\naction=apply\nsetup=home/https\ndomain=a.com\nport=80' \
+            'id=00000000000000000000000000000005\naction=apply\nsetup=vps/local\nport=3100' \
+            'id=00000000000000000000000000000006\naction=apply\nsetup=home/https\ndomain=a.com x\nport=3100'; do
+            n=$((n + 1))
+            printf "$r\n" | req
+            wait_for "^result_id=0000000000000000000000000000000$n$" 30
+            status | grep -q '^result=refused$'
+            test "$before" = "$(envsum)"
+          done
+          test ! -e /tmp/pwned
+          # A link instead of a file (here to .env, as the applier sees it) is never read.
+          docker compose exec -T app ln -s /tvtender/.env /control/request/request
+          wait_for '^result_reason=invalid:missing$' 30
+          test "$before" = "$(envsum)"
+
+          # A port another program uses is refused, nothing changes.
+          python3 -m http.server 3200 > /dev/null 2>&1 &
+          web=$!; sleep 1
+          printf 'id=000000000000000000000000000000a1\naction=apply\nsetup=home/local\nport=3200\n' | req
+          wait_for '^result_id=000000000000000000000000000000a1$' 30
+          status | grep -q '^result_reason=ports:3200$'
+          kill $web
+          test "$before" = "$(envsum)"
+
+          # Switch to HTTPS (with the home address kept) and keep it.
+          secrets() { grep -E '^(APP_SECRET|POSTGRES_PASSWORD)=' .env | sha256sum; }
+          s0=$(secrets); owner=$(stat -c %U:%a .env)
+          printf 'id=000000000000000000000000000000b1\naction=apply\nsetup=home/https\ndomain=localhost\nport=3100\n' | req
+          wait_for '^state=pending$' 120
+          grep -q '^COMPOSE_PROFILES=https,http$' .env
+          grep -q '^PUBLIC_URL=https://localhost$' .env
+          test "$s0" = "$(secrets)"
+          test "$owner" = "$(stat -c %U:%a .env)"
+          for i in $(seq 1 30); do curl -ksf https://localhost/api/health && break; sleep 2; done
+          curl -fsS http://$(hostname -I | awk '{print $1}'):3100/api/health
+          printf 'id=000000000000000000000000000000b1\naction=keep\n' | req
+          wait_for '^result=kept$' 30
+          status | grep -q '^state=idle$'
+
+          # Switch back to home network only and don't keep it: undone by itself.
+          sed -i '/^APPLIER_KEEP_SECONDS=/d' .env; echo APPLIER_KEEP_SECONDS=20 >> .env
+          docker compose up -d applier
+          sleep 3
+          printf 'id=000000000000000000000000000000c1\naction=apply\nsetup=home/local\nport=3100\n' | req
+          wait_for '^state=pending$' 120
+          grep -q '^COMPOSE_PROFILES=http$' .env
+          wait_for '^result=rolledback$' 120
+          status | grep -q '^result_reason=notkept$'
+          grep -q '^COMPOSE_PROFILES=https,http$' .env
+          for i in $(seq 1 30); do curl -ksf https://localhost/api/health && break; sleep 2; done
+
+          # Back to home network only for the steps below, kept.
+          sed -i '/^APPLIER_KEEP_SECONDS=/d' .env
+          docker compose up -d applier
+          sleep 3
+          printf 'id=000000000000000000000000000000d1\naction=apply\nsetup=home/local\nport=3100\n' | req
+          wait_for '^state=pending$' 120
+          printf 'id=000000000000000000000000000000d1\naction=keep\n' | req
+          wait_for '^result=kept$' 30
+          test -z "$(docker compose ps -q https)"
+          docker compose logs applier | tail -n 30
+
       - name: Stop the http install
         run: cd $HOME/tv-http && docker compose down
 

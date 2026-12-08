@@ -41,12 +41,45 @@ services:
     depends_on:
       db:
         condition: service_healthy
+    volumes:
+      # Requests to the applier (below) and its answers. The app has no Docker access of its own.
+      - control:/control
     mem_limit: 448m
     cap_drop: [ALL]
     security_opt: ["no-new-privileges:true"]
     logging:
       driver: json-file
       options: { max-size: "10m", max-file: "3" }
+
+  # Changes how this server is reached when an admin asks for it in Settings → Network: it rewrites the setup
+  # lines in .env and restarts the containers. The only part of TV Tender with access to Docker, so it's kept
+  # small: it reads one request file from the app, checks it against a fixed list and acts on nothing else
+  # (read applier.sh). It listens on no port. Host networking only lets it see this server's addresses and
+  # which ports are taken. Leave it out and everything else works; Settings → Network just can't make changes.
+  applier:
+    image: docker:29.10.0-cli
+    restart: unless-stopped
+    init: true
+    network_mode: host
+    command: ["sh", "/tvtender/applier.sh"]
+    environment:
+      HOME: /tmp
+      # Time to press Keep after a switch, before the previous setup comes back by itself.
+      APPLIER_KEEP_SECONDS: ${APPLIER_KEEP_SECONDS:-300}
+    volumes:
+      - ${DOCKER_SOCK:-/var/run/docker.sock}:/var/run/docker.sock
+      - .:/tvtender
+      - control:/control
+    read_only: true
+    tmpfs: [/tmp]
+    cap_drop: [ALL]
+    # Write .env as its owner and hand the request folder to the app's user.
+    cap_add: [CHOWN, DAC_OVERRIDE, FOWNER]
+    security_opt: ["no-new-privileges:true"]
+    mem_limit: 128m
+    logging:
+      driver: json-file
+      options: { max-size: "1m", max-file: "2" }
 
   db:
     image: postgres:17-alpine
@@ -105,3 +138,4 @@ services:
 volumes:
   db:
   caddy:
+  control:

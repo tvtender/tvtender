@@ -47,11 +47,19 @@ folder, copy `.env.example` to `.env`, fill in the two secrets, `chmod 600 .env`
 
 ### Which setup?
 
-The installer asks two questions: where this server is (your home network or a VPS) and where your IPTV
-players are. Then it checks that setup (domain, ports, Tailscale), gets the HTTPS certificate if there is one,
-and prints the address to type into each TV. [docs/setups.md](docs/setups.md) walks through each setup.
+On a home network the installer asks nothing: TV Tender starts on that network
+(`http://<server-ip>:3100`). When TVs in other homes should reach it too, choose how in
+**Admin → Settings → Network**. It checks the setup there (domain, ports, Tailscale), switches, and gives you
+5 minutes to press Keep; if you don't, or the new setup doesn't start, the previous one comes back by itself.
+On a VPS the installer asks how the players connect, so plain http never faces the internet.
+[docs/setups.md](docs/setups.md) walks through each setup.
 
-| Your situation | Setup | Answers |
+Settings → Network can't touch Docker from the app itself. A small helper container, the applier
+([install/applier.sh](install/applier.sh)), is the only part with Docker access. It accepts one request at a
+time from a fixed list (the 7 setups below, a domain, a port), rewrites only the setup lines in `.env` (never
+the secrets) and restarts the containers. Switching needs the admin's password again.
+
+| Your situation | Setup | Choice |
 | --- | --- | --- |
 | Server and TVs in the same house | [**At home**](docs/setups.md#at-home): TVs use `http://<server-ip>:3100`. Give the server a fixed local address in your router | home network → only on this home network |
 | TVs in other homes, server on a VPS | [**On a VPS**](docs/setups.md#on-a-vps): point a domain at it, free ports 80 and 443. Caddy fetches the certificate | VPS → over HTTPS |
@@ -63,14 +71,15 @@ For example, a first install on a Raspberry Pi with every TV in the same house:
 
 <img src="site/img/installer.png" width="760" alt="The installer in a terminal: it asks where the server is (home network) and where the IPTV players are (only on this home network), checks port 3100 is free, starts TV Tender, then prints the address to open with a one-time setup code, the address to use on each TV, and a to-do list: reserve the server's address in the router and back up the .env file">
 
-Change the setup later, keeping your secrets and data:
+From the terminal instead (asks every question, keeps your secrets and data):
 
 ```sh
 curl -fsSL https://github.com/tvtender/tvtender/releases/latest/download/install.sh | sh -s -- --reconfigure
 ```
 
 For scripted installs, `SERVER=home|vps` and `PLAYERS=local|https|tailscale|proxy` (with `DOMAIN=` for HTTPS
-or your own proxy) skip the questions.
+or your own proxy) choose the setup. A cloud server with a private address (some clouds give one) looks like a
+home network to the installer: use `SERVER=vps` there.
 
 > [!TIP]
 > Video never goes through the server, so a home server on ordinary broadband is enough for TVs in other

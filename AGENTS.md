@@ -31,6 +31,11 @@ Changes that break these won't be merged, however they're argued:
   in an issue first.
 - **No provider or content.** Never add playlists, provider addresses, channel sources or anything that
   supplies content. Presets are limited to free XMLTV guide feeds whose terms allow it.
+- **The app never gets Docker access.** The app container has no Docker socket and no host files
+  (`cap_drop: [ALL]`). Only the applier container (`install/applier.sh`) has Docker access. It acts on a fixed list
+  of requests and checks each one again itself. To let admins change something on the host, add a narrow
+  action there (with refusal tests in `test-applier.sh` and `install-test.yml`); never pass commands, file
+  paths or free text through.
 - **Memory stays flat.** The app container runs with `mem_limit: 448m`. Provider catalogues can be huge
   (100k+ channels, 180k+ films, 50 MB+ JSON or XMLTV). Stream big downloads to disk or through a streaming
   parser (`saxes`, `stream-json`); never `await res.json()` or read a whole feed into memory. Don't store a
@@ -67,7 +72,8 @@ e2e suite is not in CI: run it locally before asking for review, and say in the 
   - `alerts.ts`, `activity.ts`, `audit.ts`: alerts, last-seen activity and the admin audit log
 - `src/components/`: shared UI (`MessageBar`, `Status`, `SubmitButton`, `FeedTable`, …)
 - `prisma/`: schema and migrations
-- `install/`: installer, compose file, example Caddyfile
+- `install/`: installer, compose file, the applier (`applier.sh`, with `test-applier.sh`), example Caddyfile
+  - `src/lib/network.ts` is the app's side of the applier's file protocol (Settings → Network)
 - `e2e/`: browser checks (`checks.mjs`) against a fake Xtream provider (`provider.mjs`)
 - `site/`: the marketing site (static)
 

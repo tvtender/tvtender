@@ -30,9 +30,14 @@ flowchart TD
 | Works behind CGNAT | ✅ | ✅ | – | ✅ |
 | Extra app on each remote TV | – | – | – | Tailscale |
 | Costs | – | a few dollars a month | – | – (free plan) |
-| Installer answers | home network → only on this home network | VPS → over HTTPS | home network → also in other homes, over HTTPS | home network → also in other homes, over Tailscale |
+| Where to choose it | nothing to choose: a home install starts this way | installer: VPS → over HTTPS | Settings → Network: also in other homes, over HTTPS | Settings → Network: also in other homes, over Tailscale |
 
 Already run Caddy, nginx or Traefik on the machine? See [Your own reverse proxy](#your-own-reverse-proxy).
+
+> [!NOTE]
+> **Changing it later.** Settings → Network switches between these from the browser. After a switch you have
+> 5 minutes to press **Keep** (on the old address or the new one). If you don't, or the new setup doesn't
+> start, the previous one comes back by itself, so a wrong choice can't lock you out.
 
 > [!IMPORTANT]
 > **Pick an address you can keep.** Each TV app stores the server address you type into it, and changing it
@@ -80,7 +85,7 @@ changes.
 3. **Free ports 80 and 443** (nothing else may listen on them; the bundled Caddy uses both), and **allow 443
    in the firewall** (`sudo ufw allow 443/tcp` on Ubuntu). Port 80 can stay closed to the internet: see
    [why](#home-server-open-to-the-internet) below.
-4. **Install**, answer *on a VPS*, then *over HTTPS*, and type the domain. The installer checks it points to
+4. **Install**, answer *over HTTPS* (the installer sees it is on a VPS) and type the domain. The installer checks it points to
    this server and waits for the certificate; Caddy renews it by itself.
 5. **Set up each TV** with `https://tv.example.com`.
 
@@ -107,8 +112,9 @@ The server stays at home and TVs in other homes reach it through your router, us
 4. **Forward TCP port 443** on the router to that address. Port 80 isn't needed: Caddy proves the domain is
    yours over 443 when it fetches the certificate. (It still uses port 80 on the server itself, so keep that
    free there.)
-5. **Install**, answer *on my home network*, then *also in other homes, over HTTPS*, and type the domain. The
-   installer waits for the certificate, and if it can't get one, says what to check.
+5. **Install**, sign in, and in **Settings → Network** choose *Also in other homes, over HTTPS* and type the
+   domain. The page checks the ports and the domain, switches, and shows whether the certificate works and
+   what to check if it doesn't. (Or with the installer's `--reconfigure`.)
 6. **Set up each TV** in another home with `https://tv.example.com`, including the `https://`. TVs in the
    house use the local address the installer prints, `http://<server-ip>:3100`: some routers can't reach
    their own public address from inside ("NAT loopback").
@@ -131,8 +137,8 @@ The server stays at home and nothing is opened on the router. Remote TVs join yo
 personal plan covers a family.
 
 1. **Install Tailscale on the server** and sign in (`sudo tailscale up`).
-2. **Install TV Tender**, answer *on my home network*, then *also in other homes, over Tailscale*. The
-   installer finds the server's Tailscale address (`100.x.y.z`) and makes it the address TVs are given.
+2. **Install TV Tender**, sign in, and in **Settings → Network** choose *Also in other homes, over Tailscale*
+   (or use the installer's `--reconfigure`). TV Tender finds the server's Tailscale address (`100.x.y.z`) and makes it the address TVs are given.
 3. **On each remote TV**, install the Tailscale app (Android TV and Google TV have it in the Play Store) and
    sign in to the same account. Then set up the TV app with `http://100.x.y.z:3100`. TVs in the house use
    the local address without Tailscale.

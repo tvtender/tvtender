@@ -15,6 +15,7 @@ import { cpSync, existsSync, rmSync } from "node:fs";
 import { join, resolve, sep } from "node:path";
 import { fileURLToPath } from "node:url";
 import EmbeddedPostgres from "embedded-postgres";
+import { startApplier } from "./applier.mjs";
 import { runChecks } from "./checks.mjs";
 import { startProvider } from "./provider.mjs";
 
@@ -57,7 +58,7 @@ async function waitFor(url, ms = 60_000) {
 }
 
 const log = (m) => console.log(`\n[e2e] ${m}`);
-let pg, provider, app;
+let pg, provider, app, applier;
 let failed = true;
 try {
   if (process.env.E2E_SKIP_BUILD !== "1") {
@@ -97,9 +98,12 @@ ${boot}`);
 
   log("starting the fake provider and the app");
   provider = await startProvider(providerPort);
+  // Settings → Network talks to a stand-in applier through this folder.
+  const control = join(tmp, "control");
+  applier = startApplier(control);
   app = spawn(process.execPath, ["server.js"], {
     cwd: standalone,
-    env: { ...env, PORT: String(appPort), HOSTNAME: "127.0.0.1", SPORTS_SCHEDULE_URL: `http://127.0.0.1:${providerPort}/espn`, UPDATE_CHECK_URL: `http://127.0.0.1:${providerPort}/github/releases/latest`, STREAMS_CHECK_DELAY_MS: "1000" },
+    env: { ...env, PORT: String(appPort), HOSTNAME: "127.0.0.1", SPORTS_SCHEDULE_URL: `http://127.0.0.1:${providerPort}/espn`, UPDATE_CHECK_URL: `http://127.0.0.1:${providerPort}/github/releases/latest`, STREAMS_CHECK_DELAY_MS: "1000", CONTROL_DIR: control },
     stdio: ["ignore", "pipe", "pipe"],
   });
   let appLog = "";
@@ -117,6 +121,7 @@ ${boot}`);
     appLog: () => appLog,
     setupCode,
     admin: ADMIN,
+    applier,
   });
 
   console.log("");
@@ -133,6 +138,7 @@ ${boot}`);
 } finally {
   app?.kill();
   provider?.close();
+  applier?.stop();
   await pg?.stop().catch(() => {});
   rmSync(tmp, { recursive: true, force: true });
 }

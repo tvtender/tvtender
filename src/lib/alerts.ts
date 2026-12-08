@@ -4,6 +4,7 @@
 // pages and at /api/admin/alerts (for a future phone app's native notifications).
 import type { AlertKind, AlertSettings } from "@prisma/client";
 import { db } from "./db";
+import { readStatus, reasonText } from "./network";
 import { ownerLabel, userLabel } from "./users";
 
 const DAY = 86_400_000;
@@ -149,6 +150,18 @@ async function detect(now: number, cfg: AlertConfig): Promise<Found[]> {
       title: `${possessive(userLabel(l.user))} ${l.name} hasn't connected for ${days(now - seen)} days`,
       detail: l.lastUsedAt ? `Last seen ${date(l.lastUsedAt)}.` : "Never used since it was created.",
       href: `/admin/users#user-${l.user.id}`,
+    });
+  }
+
+  // Settings → Network: a switch that was undone by itself stays an alert for a day (or until the next change).
+  const net = await readStatus();
+  if (net?.result?.outcome === "rolledback" && now - net.result.at < DAY) {
+    found.push({
+      key: `network:${net.result.id}`,
+      kind: "NETWORK_UNDONE",
+      title: "A network change was undone",
+      detail: reasonText(net.result.reason),
+      href: "/admin/settings/network",
     });
   }
   return found;
