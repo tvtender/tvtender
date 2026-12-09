@@ -107,6 +107,15 @@ jobs:
           kill $web
           test "$before" = "$(envsum)"
 
+          # The HTTPS switch needs 80 and 443. Now and then something on the runner itself already listens
+          # there and the applier (rightly) refuses with ports:443. Show what it is, then free the ports; the
+          # runner is thrown away after the job, and nothing of ours uses them yet.
+          if sudo ss -ltnpH '( sport = :80 or sport = :443 )' | grep -q .; then
+            echo "Ports 80/443 already in use on the runner:"; sudo ss -ltnp '( sport = :80 or sport = :443 )'
+            sudo ss -ltnpH '( sport = :80 or sport = :443 )' | grep -o 'pid=[0-9]*' | cut -d= -f2 | sort -u | xargs -r sudo kill || true
+            for i in $(seq 1 15); do sudo ss -ltnH '( sport = :80 or sport = :443 )' | grep -q . || break; sleep 1; done
+          fi
+
           # Switch to HTTPS (with the home address kept) and keep it.
           secrets() { grep -E '^(APP_SECRET|POSTGRES_PASSWORD)=' .env | sha256sum; }
           s0=$(secrets); owner=$(stat -c %U:%a .env)
