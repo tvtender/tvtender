@@ -29,6 +29,11 @@ enum SyncStatus {
   ERROR
 }
 
+enum VodKind {
+  FILM
+  SERIES
+}
+
 // ---------- Accounts ----------
 
 /// A user without a passwordHash is "managed": the admin runs everything for them (sources, TV
@@ -127,6 +132,9 @@ model Source {
   pendingFixes      Json?
   /// When true, library/guide logos are used even when the provider sends its own.
   preferFreeLogos   Boolean    @default(false)
+  /// Films & series (Xtream only). Off until an admin turns it on. Only the categories are stored; titles
+  /// are passed through from the provider (see src/lib/vod.ts).
+  vodEnabled        Boolean    @default(false)
   /// Set when visible channels change; the scheduler then refreshes the guide early.
   guideRequestedAt  DateTime?
   createdAt         DateTime   @default(now())
@@ -138,6 +146,7 @@ model Source {
   epgSources   EpgSource[]
   syncLogs     SyncLog[]
   playerLogins PlayerLogin[]
+  vodCategories VodCategory[]
 
   @@index([ownerUserId])
 }
@@ -174,6 +183,25 @@ model Category {
   profileAllows ProfileCategoryAllow[]
 
   @@unique([sourceId, extId])
+}
+
+/// A provider's film or series category. Titles are never stored: the player API asks the provider for
+/// them and filters to the categories shown here. New categories start hidden, so nothing shows until
+/// an admin picks it.
+model VodCategory {
+  id         String   @id @default(cuid())
+  sourceId   String
+  source     Source   @relation(fields: [sourceId], references: [id], onDelete: Cascade)
+  kind       VodKind
+  extId      String
+  name       String
+  sortOrder  Int      @default(0)
+  hidden     Boolean  @default(true)
+  /// Set on every sync; categories the provider dropped are deleted after a successful sync.
+  lastSeenAt DateTime @default(now())
+
+  @@unique([sourceId, kind, extId])
+  @@index([sourceId, kind])
 }
 
 model Channel {
@@ -343,6 +371,8 @@ model PlayerLogin {
   idleAlerts    Boolean         @default(true)
   /// True: the TV gets only its own channel list (PlayerChannel) instead of the playlist's visible channels.
   customList    Boolean         @default(false)
+  /// Films & series for this player too. Needs the playlist's switch as well. Off by default.
+  vodEnabled    Boolean         @default(false)
   events        PlayerEvent[]
   channels      PlayerChannel[]
   /// Channel ids this TV keeps from before a move to another playlist (see src/lib/tv-ids.ts).
