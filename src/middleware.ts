@@ -6,7 +6,7 @@ import { NextResponse, type NextRequest } from "next/server";
 const PUBLIC_PATHS = ["/login", "/setup", "/network/keep", "/api/health", "/player_api.php", "/get.php", "/xmltv.php"];
 // Player endpoints authenticate with their own credentials (src/lib/player.ts).
 // Note "/live/" with a slash: the /live web page itself stays behind the session check.
-const PUBLIC_PREFIXES = ["/live/", "/timeshift/"];
+const PUBLIC_PREFIXES = ["/live/", "/timeshift/", "/movie/", "/series/"];
 
 export function middleware(req: NextRequest) {
   const { pathname } = req.nextUrl;
