@@ -8,6 +8,7 @@ import { authenticatePlayer, noStore, playerChannelWhere, publicUrl, visibleChan
 import { providerApiJson } from "@/lib/xtream";
 import { channelForTvId, tvIdOverrides } from "@/lib/tv-ids";
 import { streamsInUse } from "@/lib/streams";
+import { vodCategoryJson, vodInfoJson, vodListResponse } from "@/lib/vod";
 
 export const dynamic = "force-dynamic";
 
@@ -205,11 +206,21 @@ async function handle(req: Request) {
     case "get_short_epg":
     case "get_simple_data_table":
       return channelEpg(ctx, params);
+    // Films & series: empty unless the playlist and this TV both have them on (see lib/vod.ts).
+    case "get_vod_categories":
+      return json(await vodCategoryJson(ctx, "FILM"));
+    case "get_series_categories":
+      return json(await vodCategoryJson(ctx, "SERIES"));
+    case "get_vod_streams":
+      return vodListResponse(ctx, "FILM", "get_vod_streams", params.get("category_id"));
+    case "get_series":
+      return vodListResponse(ctx, "SERIES", "get_series", params.get("category_id"));
     case "get_vod_info":
+      return json(await vodInfoJson(ctx, "FILM", params.get("vod_id") ?? ""));
     case "get_series_info":
-      return json({});
+      return json(await vodInfoJson(ctx, "SERIES", params.get("series_id") ?? ""));
     default:
-      // VOD and series aren't offered yet; empty lists keep players happy.
+      // Unknown actions get an empty list, which keeps players happy.
       return json([]);
   }
 }

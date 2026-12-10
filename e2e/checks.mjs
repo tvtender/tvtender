@@ -3,6 +3,8 @@
 // fake provider. Each step records PASS/FAIL and carries on; page errors, console errors and
 // 5xx/404 responses seen along the way are collected too.
 import fs from "node:fs";
+import os from "node:os";
+import { join } from "node:path";
 import { chromium } from "playwright";
 
 /**
@@ -10,7 +12,7 @@ import { chromium } from "playwright";
  *   base: the hub's URL; provider: the fake provider's URL; shotsDir: where screenshots go (ends with
  *   a path separator); channel: "chrome"/"msedge" to use an installed browser, or unset for Playwright's.
  */
-export async function runChecks({ base: B, provider: PROV, shotsDir: SHOTS, channel, phone = false, appLog = () => "", setupCode, admin: firstAdmin, applier }) {
+export async function runChecks({ base: B, provider: PROV, shotsDir: SHOTS, channel, phone = false, appLog = () => "", appPid, restartApp, setupCode, admin: firstAdmin, applier }) {
   fs.mkdirSync(SHOTS, { recursive: true });
   const results = [];
   const problems = [];
@@ -273,7 +275,9 @@ export async function runChecks({ base: B, provider: PROV, shotsDir: SHOTS, chan
     await until(async () => {
       await page.goto(`${B}/admin/sources/${carol}`);
       return /skipped 2 in categories not imported/.test(await text());
-    }, "sync didn't skip");
+    }, "sync didn't skip", 30_000).catch(async (e) => {
+      throw new Error(`${e.message}. Page: ${(await text()).slice(0, 400).replace(/\s+/g, " ")}`);
+    });
     expect((await page.locator(".stat .value").first().innerText()) === "8", "sync stored skipped channels");
 
     // Showing it imports it again (with a sync started right away).
@@ -513,6 +517,385 @@ export async function runChecks({ base: B, provider: PROV, shotsDir: SHOTS, chan
     expect(Number(badJson.user_info?.auth ?? 0) !== 1, "wrong password accepted");
     return `7 channels, redirect to provider`;
   });
+  // ---------- Films & series ----------
+  // Off by default. A TV gets films and series only when the playlist's switch and its own are both on, and
+  // only from categories an admin has shown (new ones start hidden). Video is never served here: plays redirect.
+  const tvq = () => `username=${living.username}&password=${living.password}`;
+  const tvJson = async (action, extra = "") => (await admin.request.get(`${B}/player_api.php?${tvq()}&action=${action}${extra}`)).json();
+  const tvPlay = (path) => admin.request.get(`${B}${path}`, { maxRedirects: 0 });
+  // The fake provider's log of list requests ("get_vod_streams:11", "get_series:*", …); `clear` empties it after reading.
+  const providerLists = async (clear = false) => (await fetch(`${PROV}/__lists${clear ? "?clear=1" : ""}`)).json();
+  // The film ids the hub asked get_vod_info for, since the last clear.
+  const providerInfos = async (clear = false) => (await fetch(`${PROV}/__info${clear ? "?clear=1" : ""}`)).json();
+  // Reads a TV's answer without keeping it. Returns its status, the bytes read, and the error if reading broke off.
+  async function drain(path) {
+    const res = await fetch(`${B}${path}`);
+    const reader = res.body.getReader();
+    let bytes = 0;
+    try {
+      for (;;) {
+        const { done, value } = await reader.read();
+        if (done) break;
+        bytes += value.length;
+      }
+      return { status: res.status, bytes };
+    } catch (err) {
+      return { status: res.status, bytes, error: err.message };
+    }
+  }
+  const names = (list) => list.map((c) => c.category_name).sort();
+  const playlistVod = async (on) => {
+    await page.goto(`${B}/admin/sources/${alice}`);
+    await page.locator("h2#films + div.card").locator(`button:has-text("${on ? "Turn on" : "Turn off"}")`).click();
+    await until(async () => (await page.locator("h2#films + div.card").innerText()).includes(on ? "On for this playlist" : "Off"), `playlist films not ${on ? "on" : "off"}`);
+  };
+  const livingVod = async (on) => {
+    await page.goto(`${B}/admin/sources/${alice}/players`);
+    const row = page.locator(".player-row", { has: page.locator("strong", { hasText: /^Living room$/ }) });
+    await row.locator('button[aria-label^="Login and details for Living room"]').click();
+    await row.locator(`button:has-text("${on ? "Turn on" : "Turn off"} for this player")`).click();
+    await until(async () => {
+      await page.goto(`${B}/admin/sources/${alice}/players`);
+      const r = page.locator(".player-row", { has: page.locator("strong", { hasText: /^Living room$/ }) });
+      await r.locator('button[aria-label^="Login and details for Living room"]').click();
+      return (await r.innerText()).includes(`on this player: ${on ? "on" : "off"}`);
+    }, `player films not ${on ? "on" : "off"}`);
+  };
+
+  await step("Films & series are off by default: the playlist says so, and a TV gets no films, series or plays", async () => {
+    await page.goto(`${B}/admin/sources/${alice}`);
+    expect((await page.locator("h2#films + div.card").innerText()).includes("Off"), "playlist card doesn't say Off");
+    expect((await tvJson("get_vod_categories")).length === 0, "film categories while off");
+    expect((await tvJson("get_series_categories")).length === 0, "series categories while off");
+    expect((await tvPlay(`/movie/${living.username}/${living.password}/5001.mkv`)).status() === 404, "film plays while off");
+    await shot("vod-off");
+    return "off, nothing offered";
+  });
+  await step("Turn films & series on for the playlist and for the TV: still nothing shown, new categories start hidden", async () => {
+    await playlistVod(true);
+    await livingVod(true);
+    expect((await tvJson("get_vod_categories")).length === 0, "a hidden category was offered");
+    expect((await tvJson("get_series_categories")).length === 0, "a hidden series category was offered");
+    await providerLists(true);
+    expect(JSON.stringify(await tvJson("get_vod_streams")) === "[]", "films answered with nothing shown");
+    expect(JSON.stringify(await tvJson("get_series")) === "[]", "series answered with nothing shown");
+    const asked = await providerLists(true);
+    expect(asked.length === 0, `the provider was asked for a list with nothing shown: ${asked.join(", ")}`);
+    return "on for playlist and TV, all categories hidden; no provider list request";
+  });
+  await step("Picker: show action films, the big list and an action series; the other categories stay hidden", async () => {
+    await page.goto(`${B}/admin/sources/${alice}/vod?kind=films`);
+    for (const name of ["US| MOVIES ACTION", "US| MOVIES BIG"]) {
+      await page.locator("tr", { hasText: name }).locator('button:has-text("Show")').click();
+      await until(async () => (await page.locator("tr", { hasText: name }).locator('button:has-text("Hide")').count()) === 1, `${name} not shown`);
+    }
+    await page.goto(`${B}/admin/sources/${alice}/vod?kind=series`);
+    await page.locator("tr", { hasText: "US| SERIES DRAMA" }).locator('button:has-text("Show")').click();
+    await until(async () => (await page.locator("tr", { hasText: "US| SERIES DRAMA" }).locator('button:has-text("Hide")').count()) === 1, "series not shown");
+    await shot("vod-series-picker");
+    await page.goto(`${B}/admin/sources/${alice}/vod?kind=films`);
+    expect((await text()).includes("2 of 15 shown"), "count isn't 2 of 15");
+    // Films & series is the playlist's tab, and the film picker is the one under it.
+    expect((await page.locator('nav[aria-label="Playlist"] a.active').innerText()).includes("Films & series"), "Films & series tab not marked");
+    expect(!(await page.locator('nav[aria-label="Playlist"] a.active').innerText()).includes("Overview"), "Overview still marked");
+    await shot("vod-picker");
+    return "2 of 15 films, 1 of 3 series shown";
+  });
+  await step("Picker search: show matching, then hide matching (one kind at a time)", async () => {
+    await page.goto(`${B}/admin/sources/${alice}/vod?kind=films&q=${encodeURIComponent("UK| MOVIES")}`);
+    await page.locator('button:has-text("Show matching")').click();
+    await until(async () => (await text()).includes("1 film category shown."), "bulk show notice missing");
+    await page.goto(`${B}/admin/sources/${alice}/vod?kind=films&q=${encodeURIComponent("UK| MOVIES")}`);
+    await page.locator('button:has-text("Hide matching")').click();
+    await until(async () => (await text()).includes("1 film category hidden."), "bulk hide notice missing");
+    expect((await tvJson("get_vod_categories")).length === 2, "bulk hide changed other categories");
+    return "show and hide matching work";
+  });
+  await step("TV sees only shown categories and their titles; hidden categories come back empty", async () => {
+    expect(JSON.stringify(names(await tvJson("get_vod_categories"))) === JSON.stringify(["US| MOVIES ACTION", "US| MOVIES BIG"]), "film categories");
+    expect(JSON.stringify(names(await tvJson("get_series_categories"))) === JSON.stringify(["US| SERIES DRAMA"]), "series categories");
+    const action = await tvJson("get_vod_streams", "&category_id=11");
+    expect(JSON.stringify(action.map((f) => f.stream_id)) === "[5001,5003]", `action films: ${JSON.stringify(action.map((f) => f.stream_id))}`);
+    expect(action.every((f) => f.direct_source === ""), "a direct link reached the TV");
+    expect((await tvJson("get_vod_streams", "&category_id=12")).length === 0, "hidden film category listed");
+    expect((await tvJson("get_series", "&category_id=22")).length === 0, "hidden series category listed");
+    expect((await tvJson("get_series", "&category_id=21")).length === 1, "shown series missing");
+    return "2 action films; hidden categories empty";
+  });
+  await step("Info: shown titles pass through; titles in hidden categories answer {} like unknown ones", async () => {
+    const film = await tvJson("get_vod_info", "&vod_id=5001");
+    expect(film.movie_data?.name === "Action Film" && film.movie_data.direct_source === "", `film info: ${JSON.stringify(film).slice(0, 120)}`);
+    expect(Object.keys(await tvJson("get_vod_info", "&vod_id=5002")).length === 0, "hidden film info passed through");
+    const show = await tvJson("get_series_info", "&series_id=6001");
+    expect(show.info?.name === "Show One", "shown series info missing");
+    expect(Object.keys(await tvJson("get_series_info", "&series_id=6002")).length === 0, "hidden series info passed through");
+    return "shown info passed, hidden empty";
+  });
+  await step("Few categories shown: one provider request per shown category, not the whole list", async () => {
+    // Shown now: films 11 and 99 (99 is the 186,000-title list), series 21.
+    await providerLists(true);
+    const films = await drain(`/player_api.php?${tvq()}&action=get_vod_streams`);
+    expect(films.status === 200 && !films.error, `films HTTP ${films.status} ${films.error ?? ""}`);
+    const askedFilms = await providerLists(true);
+    expect(JSON.stringify(askedFilms) === JSON.stringify(["get_vod_streams:11", "get_vod_streams:99"]), `films asked: ${askedFilms.join(", ")}`);
+    const series = await drain(`/player_api.php?${tvq()}&action=get_series`);
+    expect(series.status === 200 && !series.error, `series HTTP ${series.status} ${series.error ?? ""}`);
+    const askedSeries = await providerLists(true);
+    expect(JSON.stringify(askedSeries) === JSON.stringify(["get_series:21"]), `series asked: ${askedSeries.join(", ")}`);
+    return "films: 2 requests (11, 99); series: 1 request (21); no whole-list request";
+  });
+  await step("More than ten shown: one request for the whole list, filtered to the shown categories", async () => {
+    await page.goto(`${B}/admin/sources/${alice}/vod?kind=films&q=${encodeURIComponent("US| MOVIES EXTRA")}`);
+    await page.locator('button:has-text("Show matching")').click();
+    await until(async () => (await text()).includes("10 film categories shown."), "bulk show of ten notice missing");
+    try {
+      await providerLists(true);
+      const body = await tvJson("get_vod_streams");
+      expect(JSON.stringify(body.map((f) => f.stream_id)) === "[5001,5003]", `whole-list answer: ${JSON.stringify(body.map((f) => f.stream_id))}`);
+      const asked = await providerLists(true);
+      expect(JSON.stringify(asked) === JSON.stringify(["get_vod_streams:*"]), `asked: ${asked.join(", ")}`);
+      return "one whole-list request; only shown titles answered";
+    } finally {
+      await page.goto(`${B}/admin/sources/${alice}/vod?kind=films&q=${encodeURIComponent("US| MOVIES EXTRA")}`);
+      await page.locator('button:has-text("Hide matching")').click();
+      await until(async () => (await text()).includes("10 film categories hidden."), "bulk hide of ten notice missing");
+    }
+  });
+  await step("A list that breaks off mid-way fails for the TV, and no temporary file or open file is left behind", async () => {
+    await page.goto(`${B}/admin/sources/${alice}/vod?kind=films&q=${encodeURIComponent("US| MOVIES BROKEN")}`);
+    await page.locator('button:has-text("Show matching")').click();
+    await until(async () => (await text()).includes("1 film category shown."), "bulk show notice missing");
+    // Temporary directories are named vod-*, and earlier checks may leave one behind (a response they never read to
+    // the end). So only directories that appear during this request count, and each one is described on failure.
+    const vodDirs = () => fs.readdirSync(os.tmpdir()).filter((n) => n.startsWith("vod-"));
+    const dirsBefore = new Set(vodDirs());
+    try {
+      const res = await fetch(`${B}/player_api.php?${tvq()}&action=get_vod_streams&category_id=78`);
+      const reader = res.body.getReader();
+      let read = "complete";
+      try {
+        for (;;) if ((await reader.read()).done) break;
+      } catch {
+        read = "broke off";
+      }
+      expect(read === "broke off", "a broken list reached the TV as if it were complete");
+      await new Promise((r) => setTimeout(r, 500));
+      const pid = appPid();
+      const openFiles = fs.readdirSync(`/proc/${pid}/fd`).map((fd) => { try { return fs.readlinkSync(`/proc/${pid}/fd/${fd}`); } catch { return ""; } });
+      const leftFd = openFiles.filter((f) => /\/vod-[^/]*\/list-\d+\.json$/.test(f));
+      expect(leftFd.length === 0, `still open: ${leftFd.join(", ")}`);
+      const leftDirs = vodDirs().filter((n) => !dirsBefore.has(n));
+      const describeDir = (n) => {
+        try {
+          const dir = join(os.tmpdir(), n);
+          const age = ((Date.now() - fs.statSync(dir).mtimeMs) / 1000).toFixed(1);
+          const files = fs.readdirSync(dir).map((f) => `${f} ${fs.statSync(join(dir, f)).size} B`);
+          return `${n} (age ${age} s, files: ${files.join(", ") || "none"})`;
+        } catch (err) {
+          return `${n} (gone while reading: ${err.code})`;
+        }
+      };
+      if (leftDirs.length) console.log(`[vod-dirs] left by the broken list: ${leftDirs.map(describeDir).join("; ")}`);
+      expect(leftDirs.length === 0, `temporary directories left: ${leftDirs.map(describeDir).join("; ")}`);
+      return "the answer broke off; file, parser and directory closed";
+    } finally {
+      await page.goto(`${B}/admin/sources/${alice}/vod?kind=films&q=${encodeURIComponent("US| MOVIES BROKEN")}`);
+      await page.locator('button:has-text("Hide matching")').click();
+      await until(async () => (await text()).includes("1 film category hidden."), "bulk hide notice missing");
+    }
+  });
+  await step("Episodes play after a restart without opening their series again; a hidden series still answers 404", async () => {
+    // Opening a series in the app is what teaches the hub its episodes; the restart then has to keep them.
+    await tvJson("get_series_info", "&series_id=6001");
+    await tvJson("get_series_info", "&series_id=6002");
+    await restartApp();
+    const shown = await tvPlay(`/series/${living.username}/${living.password}/9001.mkv`);
+    expect(shown.status() === 302 && (shown.headers()["location"] ?? "").startsWith(`${PROV}/series/alice/pw1/9001.mkv`), `shown episode after restart -> ${shown.status()}`);
+    expect((await tvPlay(`/series/${living.username}/${living.password}/9101.mkv`)).status() === 404, "hidden series episode played");
+    return "shown episode 302 after the restart; hidden episode 404";
+  });
+
+  await step("Plays: shown films and episodes redirect to the provider; hidden or unknown ones are 404; bad login 401", async () => {
+    const { username: u, password: p } = living;
+    const movie = await tvPlay(`/movie/${u}/${p}/5001.mkv`);
+    expect(movie.status() === 302 && (movie.headers()["location"] ?? "").startsWith(`${PROV}/movie/alice/pw1/5001.mkv`), `shown film -> ${movie.status()}`);
+    // The start is written in the background, and the page shows only the player's last channel. Wait for the
+    // film's start to show before the episode plays: a later start replaces it, and which of the two background
+    // writes lands last is a race. The hidden, unknown and bad-login requests below are refused before any start
+    // is recorded, so nothing after this wait can replace it.
+    await until(async () => {
+      await page.goto(`${B}/admin/sources/${alice}`);
+      return (await page.locator("main").innerText()).includes("Film: Action Film");
+    }, "play not recorded as Film: Action Film", 15_000);
+    expect((await tvPlay(`/movie/${u}/${p}/5002.mkv`)).status() === 404, "hidden film played");
+    const ep = await tvPlay(`/series/${u}/${p}/9001.mkv`);
+    expect(ep.status() === 302 && (ep.headers()["location"] ?? "").startsWith(`${PROV}/series/alice/pw1/9001.mkv`), `shown episode -> ${ep.status()}`);
+    expect((await tvPlay(`/series/${u}/${p}/9101.mkv`)).status() === 404, "episode of a hidden series played");
+    expect((await tvPlay(`/movie/${u}/${p}/7777.mkv`)).status() === 404, "unknown film played");
+    expect((await tvPlay(`/movie/${u}/wrong/5001.mkv`)).status() === 401, "bad password not refused");
+    return "302 for shown, 404 for hidden and unknown, 401 bad login; start recorded";
+  });
+  await step("A stored film plays with no info request on a start or a seek, and while the provider's API is down", async () => {
+    const { username: u, password: p } = living;
+    const play = (id) => tvPlay(`/movie/${u}/${p}/${id}.mkv`);
+    const redirected = (r, id) => r.status() === 302 && (r.headers()["location"] ?? "").startsWith(`${PROV}/movie/alice/pw1/${id}.mkv`);
+    // 5001 and 5003 were listed above, so each has a stored row: a start and two seeks each, none of them asks for info.
+    await providerInfos(true);
+    for (const id of ["5001", "5003"]) for (let i = 0; i < 3; i++) expect(redirected(await play(id), id), `film ${id} play ${i + 1} not redirected`);
+    const asked = await providerInfos(true);
+    expect(asked.length === 0, `provider info asked on plays of listed films: ${asked.join(", ")}`);
+    // The API down: a stored film still redirects to its stream link.
+    await fetch(`${PROV}/__fail?on=1`);
+    try {
+      expect(redirected(await play("5003"), "5003"), "stored film didn't play with the API down");
+      // Not stored yet, so its info is needed, and the API is down: refused, as before the table existed.
+      expect((await play("5004")).status() === 404, "unstored film played with the API down");
+    } finally {
+      await fetch(`${PROV}/__fail?on=0`);
+    }
+    // Back up: the first play of the unlisted film asks once and stores it; its later plays ask nothing.
+    await providerInfos(true);
+    for (let i = 0; i < 3; i++) expect(redirected(await play("5004"), "5004"), `unlisted film play ${i + 1} not redirected`);
+    const askedOnce = await providerInfos(true);
+    expect(JSON.stringify(askedOnce) === JSON.stringify(["5004"]), `info asked for the unlisted film: ${JSON.stringify(askedOnce)}`);
+    return "listed films: 6 plays, no info request; API down: stored film plays, unstored 404; unlisted: one info request, then none";
+  });
+  await step("Provider fails on films and series: the TV's answers, the sync message and the app's log keep the provider's login and server address out", async () => {
+    const { username: u, password: p } = living;
+    // What must not show: alice's provider login and the fake provider's address, in each form an error could quote it.
+    const hidden = [["username", "alice"], ["password", "pw1"], ["server address", PROV], ["server host", new URL(PROV).host]];
+    const leaks = (s) => hidden.filter(([, v]) => s.includes(v)).map(([what]) => what);
+    const from = appLog().length;
+    const answers = [];
+    await fetch(`${PROV}/__fail?on=1`);
+    try {
+      const paths = [
+        [`/player_api.php?${tvq()}&action=get_vod_streams&category_id=11`, "[]"],
+        [`/player_api.php?${tvq()}&action=get_series&category_id=21`, "[]"],
+        [`/player_api.php?${tvq()}&action=get_vod_info&vod_id=5001`, "{}"],
+        [`/player_api.php?${tvq()}&action=get_series_info&series_id=6001`, "{}"],
+        [`/movie/${u}/${p}/5001.mkv`, null],
+      ];
+      for (const [path, empty] of paths) {
+        // A redirect's Location is the provider's stream link, which the TV needs; only the body is checked for it.
+        const r = await admin.request.get(`${B}${path}`, { maxRedirects: 0, failOnStatusCode: false });
+        const body = await r.text();
+        answers.push(`${path} -> ${r.status()} ${body}`);
+        if (empty) expect(body.trim() === empty, `${path} answered ${body.slice(0, 80)} instead of ${empty}`);
+      }
+      // The channel sync reads the film and series categories too: its message is stored and shown on the playlist page.
+      // Only that message is compared: the page also lists the server addresses, which an admin is meant to see.
+      const syncMessage = () => page.locator("main").getByText(/categories not updated/).first().innerText().catch(() => "");
+      await page.click('button:has-text("Sync channels now")');
+      let message = "";
+      await until(async () => {
+        await page.goto(`${B}/admin/sources/${alice}`);
+        message = await syncMessage();
+        return /categories not updated/.test(message);
+      }, "sync didn't report the failed categories", 60_000);
+      answers.push(message);
+    } finally {
+      await fetch(`${PROV}/__fail?on=0`);
+    }
+    await new Promise((r) => setTimeout(r, 1000));
+    const logs = appLog().slice(from);
+    expect(/\[vod\] get_vod_streams/.test(logs), "the failing list didn't reach the app log, so nothing was checked");
+    const inAnswers = leaks(answers.join("\n"));
+    expect(inAnswers.length === 0, `provider ${inAnswers.join(", ")} in a TV answer or the sync message`);
+    const inLog = leaks(logs);
+    expect(inLog.length === 0, `provider ${inLog.join(", ")} in the app log`);
+    expect(!logs.includes("username=") && !logs.includes("password="), "login parameters in the app log");
+    return "lists empty, info {}, sync message and app log without the login or server address";
+  });
+  await step("Films and series stream through the hub under a 300 MB peak: 186,000 films and 50,000 series", async () => {
+    // The app process's peak resident memory (VmHWM) during one request. The peak is reset just before the request, so
+    // `growth` is what the request needed on top of the level before it. (The JS heap doesn't show buffers or the
+    // allocator's own pages, so a buffered answer passed it.)
+    // The app pid is read each time: the check restarts the app (below), so a pid taken once would go stale.
+    const procKb = (key) => Number(new RegExp(`^${key}:\\s+(\\d+) kB`, "m").exec(fs.readFileSync(`/proc/${appPid()}/status`, "utf8"))[1]) / 1024;
+    const clearRefs = () => fs.writeFileSync(`/proc/${appPid()}/clear_refs`, "5");
+    async function peakFor(categoryId, count, action = "get_vod_streams") {
+      const before = procKb("VmRSS");
+      clearRefs();
+      // VmHWM right after the reset is the RSS at that moment (the base); the request's peak is at least this.
+      const base = procKb("VmHWM");
+      const res = await fetch(`${B}/player_api.php?${tvq()}&action=${action}&category_id=${categoryId}`);
+      expect(res.ok, `list ${categoryId} HTTP ${res.status}`);
+      const reader = res.body.getReader();
+      const chunks = [];
+      for (;;) {
+        const { done, value } = await reader.read();
+        if (done) break;
+        chunks.push(value);
+      }
+      const peak = procKb("VmHWM");
+      const body = Buffer.concat(chunks);
+      const items = JSON.parse(body.toString("utf8"));
+      expect(items.length === count, `list ${categoryId} has ${items.length} items, expected ${count}`);
+      return { rss: before, base, peak, growth: peak - before, mb: body.length / 1048576 };
+    }
+    // Show the small list on the picker for the duration of the check; hidden again afterwards.
+    const showFilms = async (name, hide, kind = "films") => {
+      await page.goto(`${B}/admin/sources/${alice}/vod?kind=${kind}`);
+      await page.locator("tr", { hasText: name }).locator(`button:has-text("${hide ? "Hide" : "Show"}")`).click();
+      await until(async () => (await page.locator("tr", { hasText: name }).locator(`button:has-text("${hide ? "Show" : "Hide"}")`).count()) === 1, `${name} not ${hide ? "hidden" : "shown"}`);
+    };
+    const median = (xs) => [...xs].sort((a, b) => a - b)[Math.floor(xs.length / 2)];
+    // Limit on the app process's own peak (VmHWM), not the container's cgroup total. The cgroup peak also counts page
+    // cache from the spooled list file, up to about 417 MB here, which the app doesn't hold and the kernel reclaims
+    // under pressure, so it would fail a healthy app. Real VmHWM peaks are about 160–210 MB (worst 209 MB); a list
+    // buffered whole in memory peaked at about 522 MB, so it still fails. install/docker-compose.yml caps the app at
+    // 448 MB, and 300 MB leaves margin for what this check can't see.
+    const PEAK_LIMIT_MB = 300;
+    try {
+      await showFilms("US| SERIES HUGE", false, "series");
+      await showFilms("US| MOVIES SMALL", false);
+      // The app has run the earlier checks (guide refreshes, syncs), and the allocator keeps what they freed. So the
+      // list is measured in a fresh app process: the base then is what the app holds on its own, not what the
+      // earlier steps left behind. The RSS before and after the restart is logged to show how much that was.
+      const rssBeforeRestart = procKb("VmRSS");
+      await restartApp();
+      const rssAfterRestart = procKb("VmRSS");
+      await peakFor("98", 15000); // warm-up: the first request loads the route, which is not measured
+      const runs = { big: [], series: [] };
+      for (let i = 0; i < 3; i++) {
+        runs.big.push(await peakFor("99", 186000));
+        runs.series.push(await peakFor("23", 50000, "get_series"));
+      }
+      const bigPeak = median(runs.big.map((r) => r.peak));
+      const bigGrowth = median(runs.big.map((r) => r.growth));
+      const serPeak = median(runs.series.map((r) => r.peak));
+      const serGrowth = median(runs.series.map((r) => r.growth));
+      // Every run is printed (base = VmHWM just after the reset, peak = VmHWM after the request), so one outlier shows.
+      const each = (rs, key) => rs.map((r) => r[key].toFixed(1)).join(" / ");
+      const log = `[peak] app RSS before restart ${rssBeforeRestart.toFixed(1)} MB, after restart ${rssAfterRestart.toFixed(1)} MB; ` +
+        `films base ${each(runs.big, "base")} peak ${each(runs.big, "peak")}; series base ${each(runs.series, "base")} peak ${each(runs.series, "peak")}`;
+      console.log(log);
+      expect(bigPeak < PEAK_LIMIT_MB, `186,000 films: peak RSS ${bigPeak.toFixed(0)} MB (runs: ${each(runs.big, "peak")}; limit ${PEAK_LIMIT_MB} MB)`);
+      expect(serPeak < PEAK_LIMIT_MB, `50,000 series: peak RSS ${serPeak.toFixed(0)} MB (runs: ${each(runs.series, "peak")}; limit ${PEAK_LIMIT_MB} MB)`);
+      return `median of 3: 186,000 films peak ${bigPeak.toFixed(0)} MB (+${bigGrowth.toFixed(1)}, base ${each(runs.big, "base")}, runs ${each(runs.big, "peak")}; list ${runs.big[0].mb.toFixed(0)} MB JSON); 50,000 series peak ${serPeak.toFixed(0)} MB (+${serGrowth.toFixed(1)}, base ${each(runs.series, "base")}, runs ${each(runs.series, "peak")}); RSS before restart ${rssBeforeRestart.toFixed(0)} MB, after ${rssAfterRestart.toFixed(0)} MB`;
+    } finally {
+      await showFilms("US| SERIES HUGE", true, "series").catch(() => {});
+      await showFilms("US| MOVIES SMALL", true).catch(() => {});
+    }
+  });
+  await step("Per-TV switch: off hides films and series from that TV at once; on brings them back", async () => {
+    await livingVod(false);
+    expect((await tvJson("get_vod_categories")).length === 0, "films still offered with the TV's switch off");
+    expect((await tvPlay(`/movie/${living.username}/${living.password}/5001.mkv`)).status() === 404, "film played with the TV's switch off");
+    await livingVod(true);
+    await shot("vod-player-switch");
+    expect((await tvJson("get_vod_categories")).length === 2, "films not back with the TV's switch on");
+    return "off and on again";
+  });
+  await step("Playlist switch off hides films and series from every TV on it; back on restores them", async () => {
+    await playlistVod(false);
+    expect((await tvJson("get_vod_categories")).length === 0, "films offered with the playlist off");
+    await playlistVod(true);
+    expect((await tvJson("get_vod_categories")).length === 2, "films not back with the playlist on");
+    return "off and on again";
+  });
+
   await step("Own channel list for a player: pick, group, order, export and load back", async () => {
     const q = `username=${living.username}&password=${living.password}`;
     await page.goto(`${B}/admin/users`);
@@ -624,7 +1007,9 @@ export async function runChecks({ base: B, provider: PROV, shotsDir: SHOTS, chan
     await until(async () => {
       await page.goto(`${B}/admin/sources/${alice}/guide`);
       return /1 watched channel has no guide/.test(await innerTextOf(page.locator(".msgbar")));
-    }, "no watched-without-guide message", 20_000);
+    }, "no watched-without-guide message", 20_000).catch(async (e) => {
+      throw new Error(`${e.message}. Page: ${(await text()).slice(0, 400).replace(/\s+/g, " ")}`);
+    });
     const first = await page.locator("table.dense tbody tr").first().innerText();
     expect(/NHL Network/.test(first) && /Watched once/.test(first), `first No guide row: ${first}`);
     await shot("11b-guide-watched");

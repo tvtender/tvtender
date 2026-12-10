@@ -74,13 +74,16 @@ export async function authenticatePlayer(req: Request, username: string | null, 
   return { login, source: login.source };
 }
 
-/** Provider stream URL for a channel. Only used as a redirect target, never fetched. */
-export function providerStreamUrl(ctx: PlayerContext, kind: "live" | "timeshift", tail: string): string | null {
+/**
+ * Provider stream URL for a channel, film or episode. Only used as a redirect target, never fetched.
+ * The kind is also the provider's path prefix (/live/, /timeshift/, /movie/, /series/).
+ */
+export function providerStreamUrl(ctx: PlayerContext, kind: "live" | "timeshift" | "movie" | "series", tail: string): string | null {
   const base = bestBaseUrl(ctx.source);
   if (!base) return null;
   const user = encodeURIComponent(ctx.source.username);
   const pass = encodeURIComponent(decryptSecret(ctx.source.passwordEnc));
-  return kind === "live" ? `${base}/live/${user}/${pass}/${tail}` : `${base}/timeshift/${user}/${pass}/${tail}`;
+  return `${base}/${kind}/${user}/${pass}/${tail}`;
 }
 
 // Easy to type with a TV remote: lowercase letters and digits without look-alikes (0/o, 1/l/i).

@@ -8,6 +8,7 @@ import type { ReadableStream as WebReadableStream } from "node:stream/web";
 import StreamArray from "stream-json/streamers/StreamArray";
 import { decryptSecret } from "./crypto";
 import { db } from "./db";
+import { addressSecrets, redactLogin } from "./redact";
 import { safeJsonOptions } from "./safe-json";
 
 // Xtream Codes "player_api.php" client. Video is never fetched here: only account info,
@@ -97,6 +98,16 @@ function describe(err: unknown): string {
   return String(err);
 }
 
+/** What a provider error must not show: the login and every server address of the source. */
+function loginSecrets(source: SourceWithUrls, password: string) {
+  return [source.username, password, ...addressSecrets(source.urls.map((u) => u.url))];
+}
+
+/** Why a provider call failed, in words that are safe to log or store: the login and server addresses are hidden. */
+export function safeProviderError(err: unknown, source: SourceWithUrls): string {
+  return redactLogin(describe(err), loginSecrets(source, decryptSecret(source.passwordEnc)));
+}
+
 /**
  * Runs `fn` against each base URL until one succeeds, recording per-URL health.
  * Credential errors are not retried on other mirrors: they share one account.
@@ -104,6 +115,7 @@ function describe(err: unknown): string {
 async function withFailover<T>(source: SourceWithUrls, fn: (base: string, user: string, pass: string) => Promise<T>) {
   if (source.urls.length === 0) throw new XtreamError("No server URLs configured");
   const password = decryptSecret(source.passwordEnc);
+  const secrets = loginSecrets(source, password);
   const errors: string[] = [];
 
   for (const u of orderedUrls(source)) {
@@ -112,8 +124,9 @@ async function withFailover<T>(source: SourceWithUrls, fn: (base: string, user: 
       await db.sourceUrl.update({ where: { id: u.id }, data: { lastOkAt: new Date(), lastError: null } });
       return { result, baseUrl: u.url };
     } catch (err) {
-      const msg = describe(err);
-      errors.push(`${u.url}: ${msg}`);
+      // The address is left out: the failure is stored on the mirror's row and shown there.
+      const msg = redactLogin(describe(err), secrets);
+      errors.push(msg);
       await db.sourceUrl.update({ where: { id: u.id }, data: { lastError: msg.slice(0, 300) } });
       if (err instanceof XtreamError) throw err;
     }
@@ -188,63 +201,82 @@ export async function providerApiJson(source: SourceWithUrls, params: Record<str
   return withFailover(source, async (base, user, pass) => getJson(apiUrl(base, user, pass, params)));
 }
 
-export async function getLiveCategories(source: SourceWithUrls) {
+/** A category list from player_api.php: get_live_categories, get_vod_categories or get_series_categories. */
+export async function getCategories(source: SourceWithUrls, action: string) {
   return withFailover(source, async (base, user, pass) => {
-    const data = await getJson(apiUrl(base, user, pass, { action: "get_live_categories" }));
+    const data = await getJson(apiUrl(base, user, pass, { action }));
     if (!Array.isArray(data)) throw new Error("unexpected categories response");
     return data as XtreamCategory[];
   });
 }
 
+export function getLiveCategories(source: SourceWithUrls) {
+  return getCategories(source, "get_live_categories");
+}
+
 /**
- * Downloads get_live_streams (~57k channels / 21 MB for a big provider) to a temp file, then parses
- * it item by item so the whole list is never held in memory. `onItem` is awaited, so parsing pauses
- * while a batch is written. The download runs to completion first because pausing a live fetch for
- * database writes trips an undici bug when the provider closes the connection meanwhile (the body
- * then never ends and the sync waits out the timeout). Failover applies to the download only.
+ * Downloads a player_api.php list (get_live_streams, get_vod_streams, …) to `path` in full, trying the
+ * mirrors in order. The download runs to completion first because pausing a live fetch for other work
+ * trips an undici bug when the provider closes the connection meanwhile (the body then never ends).
+ * A stalled download fails after a minute of silence rather than the full list timeout.
  */
+export async function downloadProviderList(source: SourceWithUrls, params: Record<string, string>, path: string) {
+  await withFailover(source, async (base, user, pass) => {
+    const res = await fetch(apiUrl(base, user, pass, params), {
+      headers: { "User-Agent": USER_AGENT, Accept: "application/json" },
+      signal: AbortSignal.timeout(LIST_TIMEOUT_MS),
+      cache: "no-store",
+    });
+    if (!res.ok || !res.body) throw new Error(`HTTP ${res.status}`);
+    const body = Readable.fromWeb(res.body as unknown as WebReadableStream);
+    let idle: NodeJS.Timeout | undefined;
+    const kick = () => {
+      clearTimeout(idle);
+      idle = setTimeout(() => body.destroy(Object.assign(new Error("stalled"), { name: "TimeoutError" })), IDLE_TIMEOUT_MS);
+    };
+    kick();
+    body.on("data", kick);
+    try {
+      await pipeline(body, createWriteStream(path));
+    } finally {
+      clearTimeout(idle);
+    }
+    if ((await stat(path)).size === 0) throw new Error("provider returned an empty list");
+  });
+}
+
+/**
+ * The items of a downloaded JSON array, one at a time, so a list of 100k+ items is never held in memory.
+ * Closing the generator (break, return, error) stops the parser and the file read.
+ */
+export async function* listItems<T>(path: string): AsyncGenerator<T> {
+  const parser = StreamArray.withParser(safeJsonOptions);
+  const input = createReadStream(path);
+  input.on("error", (err) => parser.destroy(err));
+  input.pipe(parser);
+  try {
+    for await (const { value } of parser as AsyncIterable<{ key: number; value: T }>) yield value;
+  } finally {
+    input.destroy();
+    parser.destroy();
+  }
+}
+
+/** Downloads get_live_streams (~57k channels / 21 MB for a big provider) and calls `onItem` per channel. */
 export async function streamLiveStreams(source: SourceWithUrls, onItem: (item: XtreamLiveStream) => Promise<void>) {
   const dir = await mkdtemp(join(tmpdir(), "channels-"));
   const path = join(dir, "live.json");
   try {
-    await withFailover(source, async (base, user, pass) => {
-      const res = await fetch(apiUrl(base, user, pass, { action: "get_live_streams" }), {
-        headers: { "User-Agent": USER_AGENT, Accept: "application/json" },
-        signal: AbortSignal.timeout(LIST_TIMEOUT_MS),
-        cache: "no-store",
-      });
-      if (!res.ok || !res.body) throw new Error(`HTTP ${res.status}`);
-      const body = Readable.fromWeb(res.body as unknown as WebReadableStream);
-      // A stalled download fails after a minute of silence rather than the full list timeout.
-      let idle: NodeJS.Timeout | undefined;
-      const kick = () => {
-        clearTimeout(idle);
-        idle = setTimeout(() => body.destroy(Object.assign(new Error("stalled"), { name: "TimeoutError" })), IDLE_TIMEOUT_MS);
-      };
-      kick();
-      body.on("data", kick);
-      try {
-        await pipeline(body, createWriteStream(path));
-      } finally {
-        clearTimeout(idle);
-      }
-      if ((await stat(path)).size === 0) throw new Error("provider returned an empty channel list");
-    });
-
-    const parser = StreamArray.withParser(safeJsonOptions);
-    const input = createReadStream(path);
-    input.on("error", (err) => parser.destroy(err));
-    input.pipe(parser);
+    await downloadProviderList(source, { action: "get_live_streams" }, path);
     let count = 0;
     try {
-      for await (const { value } of parser as AsyncIterable<{ key: number; value: XtreamLiveStream }>) {
-        await onItem(value);
+      for await (const item of listItems<XtreamLiveStream>(path)) {
+        await onItem(item);
         count++;
       }
     } catch (err) {
-      throw new XtreamError(
-        count > 0 ? `Channel list was cut off after ${count} items: ${describe(err)}` : `Channel list is not valid JSON: ${describe(err)}`,
-      );
+      const detail = redactLogin(describe(err), loginSecrets(source, decryptSecret(source.passwordEnc)));
+      throw new XtreamError(count > 0 ? `Channel list was cut off after ${count} items: ${detail}` : `Channel list is not valid JSON: ${detail}`);
     }
     if (count === 0) throw new XtreamError("provider returned an empty channel list");
     return count;

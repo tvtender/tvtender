@@ -5,7 +5,8 @@
 // viewers) and the STREAMS_FULL alert opens. Starts that come while a check is waiting share it.
 import { alertSettings, evaluateAlerts } from "./alerts";
 import { db } from "./db";
-import { getAccountInfo } from "./xtream";
+import { redactLogin } from "./redact";
+import { getAccountInfo, safeProviderError } from "./xtream";
 
 const DELAY_MS = Number(process.env.STREAMS_CHECK_DELAY_MS) || 20_000;
 /** TVs that started a channel this recently are listed as likely viewers. */
@@ -25,7 +26,7 @@ export function checkStreamsAfterPlay(sourceId: string, loginId: string) {
   setTimeout(() => {
     const who = waiting.get(sourceId) ?? new Set<string>();
     waiting.delete(sourceId);
-    void check(sourceId, who).catch((err) => console.error("[streams]", err instanceof Error ? err.message : err));
+    void check(sourceId, who).catch((err) => console.error("[streams]", redactLogin(err instanceof Error ? err.message : String(err))));
   }, DELAY_MS).unref();
 }
 
@@ -36,7 +37,15 @@ async function check(sourceId: string, starters: Set<string>) {
     select: { id: true, type: true, enabled: true, username: true, passwordEnc: true, urls: true, maxConnections: true },
   });
   if (!source || source.type !== "XTREAM" || !source.enabled) return;
-  const { result: info } = await getAccountInfo(source);
+  // A failed account check is logged without the login or the server address.
+  const info = await getAccountInfo(source).then(
+    ({ result }) => result,
+    (err) => {
+      console.error("[streams]", safeProviderError(err, source));
+      return null;
+    },
+  );
+  if (!info) return;
   const now = new Date();
   const limit = info.maxConnections ?? source.maxConnections;
   const active = info.activeConnections;
