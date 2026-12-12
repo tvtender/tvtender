@@ -63,7 +63,7 @@ the secrets) and restarts the containers. Switching needs the admin's password a
 | Your situation | Setup | Choice |
 | --- | --- | --- |
 | Server and TVs in the same house | [**At home**](docs/setups.md#at-home): TVs use `http://<server-ip>:3100`. Give the server a fixed local address in your router | home network → only on this home network |
-| TVs in other homes, server on a VPS | [**On a VPS**](docs/setups.md#on-a-vps): point a domain at it, free ports 80 and 443. Caddy fetches the certificate | VPS → over HTTPS |
+| TVs in other homes, server on a VPS | [**On a VPS**](docs/setups.md#on-a-vps): point a domain at it, keep ports 80 and 443 free on the server, open only 443 in the firewall. Caddy fetches the certificate | VPS → over HTTPS |
 | TVs in other homes, server at home | [**Open to the internet**](docs/setups.md#home-server-open-to-the-internet): forward port 443, dynamic DNS for the domain | home network → also in other homes, over HTTPS |
 | … and you can't or won't open ports (CGNAT) | [**Over Tailscale**](docs/setups.md#home-server-over-tailscale): remote TVs join your private network, nothing opened | home network → also in other homes, over Tailscale |
 | You already run Caddy, nginx, Traefik… | [**Your own reverse proxy**](docs/setups.md#your-own-reverse-proxy): proxy to `127.0.0.1:3101`. [install/Caddyfile.example](install/Caddyfile.example) is ready-made | either → my own reverse proxy |
