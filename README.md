@@ -5,6 +5,8 @@ already pay for: add each person's Xtream Codes or M3U subscription once, pick t
 watch, fix up the TV guide, and give every TV its own login for TiviMate, IPTV Smarters or any other Xtream
 Codes player. When something changes, you change it on your server, and nobody has to touch their TV.
 
+Website: **[tvtender.app](https://tvtender.app)**
+
 It was built for running the TVs of family members who live elsewhere (parents, grandparents) without
 talking anyone through a settings menu on the phone.
 
