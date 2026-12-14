@@ -119,6 +119,41 @@
   .checks li.note-item { color: var(--muted); }
   .checks li.note-item svg { color: var(--muted); }
   .more { margin-top: 16px; font-size: 15px; }
+  .sr { position: absolute; opacity: 0; pointer-events: none; width: 1px; height: 1px; }
+  .setup { position: relative; transition: border-color .15s, box-shadow .15s; }
+  .setup:hover { border-color: #555; }
+  .setup .show { margin-top: 14px; font-size: 13.5px; color: var(--accent); cursor: pointer; }
+  .setup .show::after { content: ""; position: absolute; inset: 0; border-radius: inherit; }
+  .viewer { margin: 8px 0 20px; }
+  .seg { display: inline-flex; gap: 2px; padding: 4px; background: var(--panel); border: 1px solid var(--border); border-radius: 999px; max-width: 100%; overflow-x: auto; scrollbar-width: none; }
+  .seg label { padding: 8px 16px; border-radius: 999px; font-size: 14px; color: var(--muted); cursor: pointer; white-space: nowrap; transition: background .15s, color .15s; }
+  .seg label:hover { color: var(--text); }
+  .pane { display: none; margin: 14px 0 0; }
+  .pane a.full { display: block; border-radius: 12px; overflow: hidden; border: 1px solid var(--border); box-shadow: 0 20px 50px rgba(0,0,0,.35); }
+  .pane img { display: block; width: 100%; height: auto; }
+  .pane .tap { display: none; }
+  @media (max-width: 560px) {
+    .seg { display: grid; grid-template-columns: 1fr 1fr; border-radius: 16px; width: 100%; }
+    .seg label { text-align: center; border-radius: 12px; padding: 9px 8px; }
+    .pane .tap { display: block; margin-top: 8px; font-size: 13.5px; }
+  }
+  .pane figcaption { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 6px 20px; margin-top: 10px; font-size: 14px; color: var(--muted); }
+  #s-home:checked ~ .setups .k-home { border-color: var(--accent); box-shadow: 0 0 0 3px rgba(71,158,245,.18); }
+  #s-home:checked ~ .viewer .seg label[for="s-home"] { background: var(--panel-2); color: var(--text); box-shadow: 0 1px 3px rgba(0,0,0,.4); }
+  #s-home:focus-visible ~ .viewer .seg label[for="s-home"] { outline: 2px solid var(--accent); outline-offset: 1px; }
+  #s-home:checked ~ .viewer .p-home { display: block; }
+  #s-vps:checked ~ .setups .k-vps { border-color: var(--accent); box-shadow: 0 0 0 3px rgba(71,158,245,.18); }
+  #s-vps:checked ~ .viewer .seg label[for="s-vps"] { background: var(--panel-2); color: var(--text); box-shadow: 0 1px 3px rgba(0,0,0,.4); }
+  #s-vps:focus-visible ~ .viewer .seg label[for="s-vps"] { outline: 2px solid var(--accent); outline-offset: 1px; }
+  #s-vps:checked ~ .viewer .p-vps { display: block; }
+  #s-open:checked ~ .setups .k-open { border-color: var(--accent); box-shadow: 0 0 0 3px rgba(71,158,245,.18); }
+  #s-open:checked ~ .viewer .seg label[for="s-open"] { background: var(--panel-2); color: var(--text); box-shadow: 0 1px 3px rgba(0,0,0,.4); }
+  #s-open:focus-visible ~ .viewer .seg label[for="s-open"] { outline: 2px solid var(--accent); outline-offset: 1px; }
+  #s-open:checked ~ .viewer .p-open { display: block; }
+  #s-tailscale:checked ~ .setups .k-tailscale { border-color: var(--accent); box-shadow: 0 0 0 3px rgba(71,158,245,.18); }
+  #s-tailscale:checked ~ .viewer .seg label[for="s-tailscale"] { background: var(--panel-2); color: var(--text); box-shadow: 0 1px 3px rgba(0,0,0,.4); }
+  #s-tailscale:focus-visible ~ .viewer .seg label[for="s-tailscale"] { outline: 2px solid var(--accent); outline-offset: 1px; }
+  #s-tailscale:checked ~ .viewer .p-tailscale { display: block; }
   /* quick start */
   .qs { display: grid; grid-template-columns: 1fr 1.4fr; gap: 32px; align-items: start; }
   .qs > * { min-width: 0; } /* lets the code block scroll instead of widening the page */
@@ -320,8 +355,12 @@
     <div class="wrap">
       <h2>Install it your way</h2>
       <p class="sub">On a Raspberry Pi at home or a small VPS, for TVs in the same house or in other homes. Pick the setup that fits: the installer asks two questions and checks the rest.</p>
+      <input class="sr" type="radio" name="setup" id="s-home" checked aria-label="Show the At home diagram">
+      <input class="sr" type="radio" name="setup" id="s-vps" aria-label="Show the On a VPS diagram">
+      <input class="sr" type="radio" name="setup" id="s-open" aria-label="Show the Home server, open diagram">
+      <input class="sr" type="radio" name="setup" id="s-tailscale" aria-label="Show the Tailscale diagram">
       <div class="setups">
-        <div class="setup">
+        <div class="setup k-home">
           <div class="icon"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 10.5 12 3l9 7.5V20a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1z"/><path d="M9 21v-6h6v6"/></svg></div>
           <div class="where">Simplest</div>
           <strong>At home</strong>
@@ -331,8 +370,9 @@
             <li><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 6 9 17l-5-5"/></svg>Nothing open to the internet</li>
             <li><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 6 9 17l-5-5"/></svg>A Raspberry Pi is plenty</li>
           </ul>
+          <label class="show" for="s-home">See how it connects ↓</label>
         </div>
-        <div class="setup">
+        <div class="setup k-vps">
           <div class="icon"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M17.5 19H7a5 5 0 1 1 1.1-9.9A6 6 0 0 1 19.5 11 4 4 0 0 1 17.5 19z"/></svg></div>
           <div class="where">Easiest for family elsewhere</div>
           <strong>On a VPS</strong>
@@ -342,8 +382,9 @@
             <li><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 6 9 17l-5-5"/></svg>No hardware at home</li>
             <li class="note-item"><svg width="14" height="14" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><circle cx="12" cy="12" r="4"/></svg>Needs a domain</li>
           </ul>
+          <label class="show" for="s-vps">See how it connects ↓</label>
         </div>
-        <div class="setup">
+        <div class="setup k-open">
           <div class="icon"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3a14 14 0 0 1 0 18M12 3a14 14 0 0 0 0 18"/></svg></div>
           <div class="where">No server bill</div>
           <strong>Home server, family elsewhere</strong>
@@ -353,8 +394,9 @@
             <li><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 6 9 17l-5-5"/></svg>Dynamic DNS is fine</li>
             <li class="note-item"><svg width="14" height="14" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><circle cx="12" cy="12" r="4"/></svg>Opens one port: 443</li>
           </ul>
+          <label class="show" for="s-open">See how it connects ↓</label>
         </div>
-        <div class="setup">
+        <div class="setup k-tailscale">
           <div class="icon"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="4" y="11" width="16" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/></svg></div>
           <div class="where">Most private</div>
           <strong>Private, with Tailscale</strong>
@@ -364,7 +406,31 @@
             <li><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 6 9 17l-5-5"/></svg>Encrypted end to end</li>
             <li class="note-item"><svg width="14" height="14" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><circle cx="12" cy="12" r="4"/></svg>Tailscale app on each remote TV</li>
           </ul>
+          <label class="show" for="s-tailscale">See how it connects ↓</label>
         </div>
+      </div>
+      <div class="viewer">
+        <div class="seg"><label for="s-home">At home</label><label for="s-vps">On a VPS</label><label for="s-open">Home server, open</label><label for="s-tailscale">Tailscale</label></div>
+        <figure class="pane p-home">
+          <a class="full" href="img/setup-home.webp"><img src="img/setup-home.webp" alt="At home: the server and three TVs on one home network, using the server's local http address. The router forwards no ports; video comes from the provider through the router straight to each TV." loading="lazy" width="1600" height="1210"></a>
+          <a class="tap" href="img/setup-home.webp">Tap to open full size</a>
+          <figcaption><span>Everything stays on your home network. Plain http is fine here because it never leaves the house.</span><a href="https://github.com/tvtender/tvtender/blob/main/docs/setups.md#at-home">Step by step →</a></figcaption>
+        </figure>
+        <figure class="pane p-vps">
+          <a class="full" href="img/setup-vps.webp"><img src="img/setup-vps.webp" alt="On a VPS: TVs in two other homes reach TV Tender over HTTPS, with only port 443 open and a Let's Encrypt certificate. Each channel start is a redirect, and video goes straight from the provider to each TV." loading="lazy" width="1600" height="1200"></a>
+          <a class="tap" href="img/setup-vps.webp">Tap to open full size</a>
+          <figcaption><span>TVs reach the VPS over HTTPS. Only the channel list, guide and a redirect go through it; video goes straight from the provider.</span><a href="https://github.com/tvtender/tvtender/blob/main/docs/setups.md#on-a-vps">Step by step →</a></figcaption>
+        </figure>
+        <figure class="pane p-open">
+          <a class="full" href="img/setup-open.webp"><img src="img/setup-open.webp" alt="Home server open to the internet: the router forwards only port 443 to the server. TVs in two other homes use HTTPS, a TV in the house uses the local address, and video goes straight from the provider to each TV." loading="lazy" width="1600" height="1210"></a>
+          <a class="tap" href="img/setup-open.webp">Tap to open full size</a>
+          <figcaption><span>Your router forwards one port, 443. Remote TVs use HTTPS; TVs in the house use the local address.</span><a href="https://github.com/tvtender/tvtender/blob/main/docs/setups.md#home-server-open-to-the-internet">Step by step →</a></figcaption>
+        </figure>
+        <figure class="pane p-tailscale">
+          <a class="full" href="img/setup-tailscale.webp"><img src="img/setup-tailscale.webp" alt="Home server over Tailscale: no ports forwarded. TVs in two other homes run the Tailscale app and reach the server through the encrypted tunnel, and video goes straight from the provider to each TV." loading="lazy" width="1600" height="1210"></a>
+          <a class="tap" href="img/setup-tailscale.webp">Tap to open full size</a>
+          <figcaption><span>Nothing opened on the router. Remote TVs join your private Tailscale network, encrypted end to end.</span><a href="https://github.com/tvtender/tvtender/blob/main/docs/setups.md#home-server-over-tailscale">Step by step →</a></figcaption>
+        </figure>
       </div>
       <div class="video">Video goes straight from the provider to each TV, so a home server on ordinary broadband is enough: its upload speed never matters.</div>
       <p class="more"><a href="https://github.com/tvtender/tvtender/blob/main/docs/setups.md">Step-by-step guide for each setup →</a></p>
