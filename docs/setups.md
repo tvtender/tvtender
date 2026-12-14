@@ -50,6 +50,8 @@ Already run Caddy, nginx or Traefik on the machine? See [Your own reverse proxy]
 
 The server and every TV are in the same house. Nothing is reachable from the internet.
 
+![At home: the server and three TVs on one home network, using the server's local http address. The router forwards no ports; video comes from the provider through the router straight to each TV.](img/setup-at-home.png)
+
 1. **Give the server a fixed local address.** In your router, reserve its current address for it (often
    called *DHCP reservation*, *static lease* or *address reservation*). Otherwise the router may hand it a
    new address after a power cut, and every TV quietly stops working.
@@ -80,6 +82,8 @@ same network as the server, or allow TCP port 3100 from their network to the ser
 The simplest way to look after TVs in other homes. TV Tender gets a real HTTPS address, and nothing at home
 changes.
 
+![On a VPS: TVs in two other homes reach TV Tender over HTTPS (only port 443 open, Caddy with a Let's Encrypt certificate) for the channel list and guide; each channel start is a redirect, and video goes straight from the provider to each TV.](img/setup-vps.png)
+
 1. **Get a small VPS** (1 GB of RAM is enough) with Docker and the Compose plugin.
 2. **Point a domain at it**: an `A` record (and `AAAA` for IPv6) for e.g. `tv.example.com`.
 3. **Free ports 80 and 443** (nothing else may listen on them; the bundled Caddy uses both), and **allow 443
@@ -100,6 +104,8 @@ changes.
 ## Home server, open to the internet
 
 The server stays at home and TVs in other homes reach it through your router, using HTTPS.
+
+![Home server open to the internet: the router forwards only port 443 to the server; TVs in two other homes use HTTPS, a TV in the house uses the local address, and video goes straight from the provider to each TV.](img/setup-home-server.png)
 
 1. **Check you're not behind CGNAT.** Compare the WAN or internet address on your router's status page with
    the one a "what is my IP" site shows. If they differ, or the router's starts with `100.64`–`100.127`, your
@@ -135,6 +141,8 @@ The server stays at home and TVs in other homes reach it through your router, us
 The server stays at home and nothing is opened on the router. Remote TVs join your own private network with
 [Tailscale](https://tailscale.com), which encrypts everything between them. Works behind CGNAT, and the free
 personal plan covers a family.
+
+![Home server over Tailscale: no ports forwarded on the router; TVs in two other homes run the Tailscale app and reach the server's 100.x.y.z address through the encrypted tunnel, and video goes straight from the provider to each TV.](img/setup-tailscale.png)
 
 1. **Install Tailscale on the server** and sign in (`sudo tailscale up`).
 2. **Install TV Tender**, sign in, and in **Settings → Network** choose *Also in other homes, over Tailscale*
