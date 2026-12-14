@@ -11,16 +11,7 @@ small VPS. Where that machine is, and where the TVs are, decides how the TVs rea
 
 ## Pick one
 
-```mermaid
-flowchart TD
-    A{"Are all the TVs in the same<br/>house as the server?"}
-    A -- Yes --> H["🏠 <b>At home</b><br/>no domain, nothing opened"]
-    A -- No --> B{"Where's the server?"}
-    B -- "A VPS" --> V["☁️ <b>On a VPS</b><br/>built-in HTTPS"]
-    B -- "At home" --> C{"Can you open port 443<br/>on the router?"}
-    C -- Yes --> P["🌍 <b>Home server, open to the internet</b><br/>built-in HTTPS"]
-    C -- "No, or you'd rather not" --> T["🔒 <b>Home server over Tailscale</b><br/>private, nothing opened"]
-```
+![Pick a setup. Are all the TVs in the same house as the server? Yes: At home. No: where's the server? On a VPS: On a VPS. At home: can you open port 443 on your router? Yes: Home server, open to the internet. No, or you'd rather not: Home server over Tailscale.](img/pick-a-setup.png)
 
 | | [At home](#at-home) | [On a VPS](#on-a-vps) | [Home, open to the internet](#home-server-open-to-the-internet) | [Home, over Tailscale](#home-server-over-tailscale) |
 | --- | :---: | :---: | :---: | :---: |
