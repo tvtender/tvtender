@@ -173,7 +173,7 @@ begin
     'TVs in other homes (for example your parents''): they need a safe way to reach this PC. ' +
     'The easiest is Tailscale (free, no router changes), or a Cloudflare Tunnel if you have a domain. ' +
     'The guide explains both:' + #13#10 +
-    'https://github.com/tvtender/tvtender/blob/main/docs/setups.md' + #13#10#13#10 +
+    'https://github.com/tvtender/tvtender/blob/main/docs/windows.md#tvs-in-other-homes' + #13#10#13#10 +
     'Your channel lists and settings are kept in ' + DataDir() + ', also when you update TV Tender, ' +
     'with a backup every night (the last 7 nights are kept). Only administrators of this PC can open that folder.');
 end;

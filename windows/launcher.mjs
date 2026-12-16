@@ -36,8 +36,9 @@ const CONFIG = join(DATA, "config.json");
 if (!existsSync(CONFIG)) {
   writeFileSync(CONFIG, JSON.stringify({
     port: 3100,
-    // Leave empty to use this PC's address on the home network. Set it (http://192.168.1.50:3100)
-    // to pin the address TV apps are given, for example after giving the PC a fixed address.
+    // Leave empty to use this PC's address on the home network. Set it to the address TVs in other homes use
+    // (http://tvpc.tail1234.ts.net:3100 over Tailscale, https://tv.example.com over a Cloudflare Tunnel);
+    // TVs that connect on the home address keep getting that one (docs/windows.md).
     publicUrl: "",
     pgPort: 54329,
     postgresPassword: randomBytes(24).toString("hex"),
@@ -118,6 +119,58 @@ const hasDb = spawnSync(bin("psql"), ["-h", "127.0.0.1", "-p", String(cfg.pgPort
   "select 1 from pg_database where datname='tvtender'"], { env: pgEnv, windowsHide: true, encoding: "utf8" }).stdout?.trim() === "1";
 if (!hasDb) run(bin("createdb"), ["-h", "127.0.0.1", "-p", String(cfg.pgPort), "-U", "tvtender", "tvtender"], { env: pgEnv });
 
+// --- A restore asked for by restore.ps1: DATA\restore.dump, done here because only the service's Postgres can
+// open the data folder. Restored into a separate database first, swapped in only when that worked, so a bad dump
+// leaves the current data as it was. The outcome goes to DATA\restore-result.txt for restore.ps1 to show. ---
+const RESTORE = join(DATA, "restore.dump");
+const RESTORE_RESULT = join(DATA, "restore-result.txt");
+if (existsSync(RESTORE)) {
+  log("restoring", RESTORE);
+  const pgc = ["-h", "127.0.0.1", "-p", String(cfg.pgPort), "-U", "tvtender"];
+  const sql = (q) => spawnSync(bin("psql"), [...pgc, "-d", "postgres", "-v", "ON_ERROR_STOP=1", "-c", q], { env: pgEnv, windowsHide: true, encoding: "utf8" });
+  sql("DROP DATABASE IF EXISTS tvtender_restore");
+  let outcome;
+  try {
+    run(bin("createdb"), [...pgc, "tvtender_restore"], { env: pgEnv });
+    const r = spawnSync(bin("pg_restore"), [...pgc, "-d", "tvtender_restore", "--no-owner", "--exit-on-error", RESTORE], { env: pgEnv, windowsHide: true, encoding: "utf8" });
+    if (r.status !== 0) throw new Error((r.stderr || `pg_restore exited ${r.status}`).trim().slice(0, 500));
+    const must = (q) => {
+      const s = sql(q);
+      if (s.status !== 0) throw new Error(`${q}: ${(s.stderr || "").trim()}`);
+    };
+    // Rename, not drop, the current data until the restored copy has its name.
+    sql("DROP DATABASE IF EXISTS tvtender_before_restore");
+    must("ALTER DATABASE tvtender RENAME TO tvtender_before_restore");
+    try {
+      must("ALTER DATABASE tvtender_restore RENAME TO tvtender");
+    } catch (e) {
+      sql("ALTER DATABASE tvtender_before_restore RENAME TO tvtender");
+      throw e;
+    }
+    sql("DROP DATABASE tvtender_before_restore");
+    rmSync(join(DATA, "migrated.txt"), { force: true }); // a dump from an older version gets the newer changes below
+    // A dump from another install: its provider passwords need that install's appSecret (restore.ps1 leaves it).
+    const SECRET = join(DATA, "restore-secret.txt");
+    if (existsSync(SECRET)) {
+      const secret = readFileSync(SECRET, "utf8").trim();
+      if (/^[0-9a-f]{32,}$/i.test(secret)) {
+        cfg.appSecret = secret;
+        writeFileSync(CONFIG, JSON.stringify(cfg, null, 2));
+        log("using the restored backup's appSecret");
+      }
+    }
+    outcome = "OK";
+    log("restore OK");
+  } catch (e) {
+    sql("DROP DATABASE IF EXISTS tvtender_restore");
+    outcome = `FAILED: ${e.message}`;
+    log("restore", outcome, "(the data from before is kept)");
+  }
+  rmSync(RESTORE, { force: true });
+  rmSync(join(DATA, "restore-secret.txt"), { force: true });
+  writeFileSync(RESTORE_RESULT, outcome + "\r\n");
+}
+
 // --- The address TV apps are given ---
 // This PC can have several addresses (Wi-Fi and Ethernet, VPNs). The one on the route to the
 // internet is the one other devices at home reach it on. A UDP "connect" picks it without sending anything.
@@ -135,8 +188,12 @@ async function homeAddress() {
   });
 }
 const lanIp = await homeAddress();
-const publicUrl = (cfg.publicUrl || "").trim() || (lanIp ? `http://${lanIp}:${cfg.port}` : "");
-log(`TV apps will be given ${publicUrl || "the address the admin page is opened on"}`);
+const lanUrl = lanIp ? `http://${lanIp}:${cfg.port}` : "";
+const publicUrl = (cfg.publicUrl || "").trim().replace(/\/+$/, "") || lanUrl;
+// With an outside address set, TVs at home that connect on the home address get the home address back
+// (the app's PLAYER_HTTP_URL: requests to that host are answered with it), everyone else the outside one.
+const playerHttpUrl = lanUrl && publicUrl !== lanUrl ? lanUrl : "";
+log(`TV apps will be given ${publicUrl || "the address the admin page is opened on"}${playerHttpUrl ? `, or ${playerHttpUrl} when they connect on it` : ""}`);
 
 const appEnv = {
   ...process.env,
@@ -149,6 +206,7 @@ const appEnv = {
   APP_SECRET: cfg.appSecret,
   APP_VERSION: VERSION,
   PUBLIC_URL: publicUrl,
+  PLAYER_HTTP_URL: playerHttpUrl,
   GUIDE_DAYS: process.env.GUIDE_DAYS || "3",
   LOGO_LIBRARY: process.env.LOGO_LIBRARY || "on",
   NODE_OPTIONS: "--max-old-space-size=512",

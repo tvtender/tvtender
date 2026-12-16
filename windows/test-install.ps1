@@ -47,6 +47,14 @@ try {
   $env:TVT_DATA = $data
   & (Join-Path $app "node\node.exe") (Join-Path $app "launcher.mjs") --backup
   Check "backup now: a dump and config.json in backups" { (Get-ChildItem "$data\backups" -Filter "tvtender-*.dump").Count -ge 1 -and (Test-Path "$data\backups\config.json") }
+  $dump = (Get-ChildItem "$data\backups" -Filter "tvtender-*.dump" | Sort-Object Name | Select-Object -Last 1).FullName
+  Set-Content -Encoding ascii (Join-Path $logs "not-a-backup.dump") "hello"
+  & pwsh -NoProfile -File (Join-Path $app "restore.ps1") (Join-Path $logs "not-a-backup.dump") 2>&1 | Write-Host
+  Check "restore refuses a file that isn't a backup, and TV Tender keeps running" { $LASTEXITCODE -ne 0 -and (Healthy) }
+  # Windows PowerShell 5.1, as the docs tell people to run it.
+  & powershell.exe -NoProfile -ExecutionPolicy Bypass -File (Join-Path $app "restore.ps1") $dump 2>&1 | Write-Host
+  Check "restore of last night's backup works, then TV Tender answers" { $LASTEXITCODE -eq 0 -and (Healthy) -and (Get-Content "$data\restore-result.txt" -Raw).Trim() -eq "OK" }
+  Check "restore left nothing behind" { -not (Test-Path "$data\restore.dump") -and -not (Test-Path "$data\restore-secret.txt") }
   Check "Postgres only on this PC" { -not (Get-NetTCPConnection -State Listen -LocalPort (Get-Content "$data\config.json" -Raw | ConvertFrom-Json).pgPort | Where-Object { $_.LocalAddress -notin "127.0.0.1", "::1" }) }
 
   Write-Host "`n== Same setup again (an update)"

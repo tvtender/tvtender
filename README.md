@@ -24,7 +24,9 @@ a channel they get a redirect and stream straight from the provider. A Raspberry
 
 ## Install
 
-You need a Linux machine that stays on (a small VPS, a home server, a Raspberry Pi 4 or 5) with
+**On a Windows PC:** download the installer, no Docker needed. See [docs/windows.md](docs/windows.md).
+
+**On Linux:** you need a machine that stays on (a small VPS, a home server, a Raspberry Pi 4 or 5) with
 [Docker](https://docs.docker.com/engine/install/) and its Compose plugin. On Proxmox, see
 [docs/proxmox.md](docs/proxmox.md) for the container to create first. Then:
 

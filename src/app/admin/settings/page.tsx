@@ -215,7 +215,7 @@ export default async function SettingsPage({ searchParams }: { searchParams: Pro
             {process.env.PUBLIC_URL && <> · TVs use {process.env.PUBLIC_URL}</>}
             <span className="sub muted" style={{ display: "block", ...small }}>
               For TVs in other homes, use Tailscale or a Cloudflare Tunnel:{" "}
-              <a href="https://github.com/tvtender/tvtender/blob/main/docs/setups.md" target="_blank" rel="noreferrer">the guide</a>.
+              <a href="https://github.com/tvtender/tvtender/blob/main/docs/windows.md#tvs-in-other-homes" target="_blank" rel="noreferrer">the guide</a>.
             </span>
           </span>
         ) : (
