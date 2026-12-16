@@ -1569,7 +1569,7 @@ export async function runChecks({ base: B, provider: PROV, shotsDir: SHOTS, chan
   await step("Settings → About shows the version (a test build is a development build)", async () => {
     await page.goto(`${B}/admin/settings#about`);
     const row = await page.locator(".about-table tr", { hasText: "Version" }).innerText();
-    expect(/TV Tender \d+\.\d+\.\d+ \(development build\)/.test(row), `version row: ${row}`);
+    expect(/TV Tender \d+\.\d+\.\d+(-[0-9A-Za-z.]+)? \(development build\)/.test(row), `version row: ${row}`); // 0.9.0 or 0.9.0-rc.1
     expect(!/What.s new/.test(row), "release-notes link on a development build");
     await page.locator("#about").scrollIntoViewIfNeeded();
     await shot("10c-settings-about");

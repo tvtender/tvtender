@@ -2,11 +2,15 @@
 // and read twice (channels, then only the programmes we need) without holding them in memory.
 import { createReadStream, createWriteStream } from "node:fs";
 import { open, stat } from "node:fs/promises";
+import { get as httpGet, type IncomingMessage } from "node:http";
+import { get as httpsGet } from "node:https";
+import { isIP } from "node:net";
 import { Readable } from "node:stream";
 import { pipeline } from "node:stream/promises";
 import type { ReadableStream as WebReadableStream } from "node:stream/web";
 import { createGunzip } from "node:zlib";
 import { SaxesParser } from "saxes";
+import { BlockedAddressError, isPublicAddress, publicOnlyLookup } from "../public-address";
 
 const MAX_BYTES = 600 * 1024 * 1024;
 const DOWNLOAD_TIMEOUT_MS = 10 * 60_000;
@@ -19,11 +23,54 @@ export async function downloadTo(url: string, path: string, userAgent = FEED_USE
     redirect: "follow",
     cache: "no-store",
   });
+  return saveBody(res, path);
+}
+
+/**
+ * downloadTo for a link that came from a playlist (url-tvg): it may only reach internet addresses.
+ * The address is checked as it is connected to, and again on every redirect.
+ */
+export async function downloadPublicTo(url: string, path: string, userAgent = FEED_USER_AGENT, timeoutMs = DOWNLOAD_TIMEOUT_MS): Promise<number> {
+  const signal = AbortSignal.timeout(timeoutMs);
+  let current = new URL(url);
+  for (let hop = 0; ; hop++) {
+    if (current.protocol !== "http:" && current.protocol !== "https:") throw new Error("not an http(s) link");
+    const host = current.hostname.replace(/^\[|\]$/g, "");
+    if (isIP(host) && !isPublicAddress(host)) throw new BlockedAddressError(host);
+    const res = await new Promise<IncomingMessage>((resolve, reject) => {
+      const req = (current.protocol === "https:" ? httpsGet : httpGet)(
+        current,
+        { headers: { "User-Agent": userAgent, Accept: "application/xml, application/gzip, */*", "Accept-Encoding": "gzip" }, lookup: publicOnlyLookup, signal },
+        resolve,
+      );
+      req.on("error", reject);
+    });
+    const status = res.statusCode ?? 0;
+    if (status >= 300 && status < 400 && res.headers.location) {
+      res.resume();
+      if (hop >= 5) throw new Error("too many redirects");
+      current = new URL(res.headers.location, current);
+      continue;
+    }
+    if (status < 200 || status >= 300) {
+      res.resume();
+      throw new Error(`HTTP ${status}`);
+    }
+    return saveStream(res, Number(res.headers["content-length"]), path);
+  }
+}
+
+async function saveBody(res: Response, path: string): Promise<number> {
   if (!res.ok || !res.body) throw new Error(`HTTP ${res.status}`);
-  const declared = Number(res.headers.get("content-length"));
-  if (declared > MAX_BYTES) throw new Error("feed is too large");
+  return saveStream(Readable.fromWeb(res.body as unknown as WebReadableStream<Uint8Array>), Number(res.headers.get("content-length")), path);
+}
+
+async function saveStream(body: Readable, declared: number, path: string): Promise<number> {
+  if (declared > MAX_BYTES) {
+    body.destroy();
+    throw new Error("feed is too large");
+  }
   let bytes = 0;
-  const body = Readable.fromWeb(res.body as unknown as WebReadableStream<Uint8Array>);
   body.on("data", (chunk: Buffer) => {
     bytes += chunk.length;
     if (bytes > MAX_BYTES) body.destroy(new Error("feed is too large"));

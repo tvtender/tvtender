@@ -14,7 +14,7 @@ import { channelCountry, GuideIndex, matchChannels, type FeedChannel } from "./m
 import { guideDays, loadGuideSettings, namedGuidesForAll } from "../guide-settings";
 import { isEventChannel } from "./events";
 import { is247 } from "./named";
-import { downloadTo, readChannels, readProgrammes } from "./xmltv";
+import { downloadPublicTo, downloadTo, readChannels, readProgrammes } from "./xmltv";
 
 const REFRESH_AFTER_MS = 12 * 3_600_000;
 const MIN_GAP_MS = 60 * 60_000; // after a run (even a failed one) wait this long unless requested
@@ -240,7 +240,7 @@ export async function refreshGuides(): Promise<void> {
       setStep(1, i + 1, feeds.length, f.name, `Downloading ${f.name} (${i + 1}/${feeds.length})…`);
       const path = join(dir, `${f.id}.xml`);
       try {
-        if (f.url) await downloadTo(f.url, path);
+        if (f.url) await (f.fromPlaylist ? downloadPublicTo : downloadTo)(f.url, path);
         else {
           const src = f.sourceId ? sourceById.get(f.sourceId) : null;
           if (!src || src.type !== "XTREAM") continue; // only Xtream servers have xmltv.php
