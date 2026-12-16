@@ -20,6 +20,7 @@ import { FeedPreviewCard } from "@/components/FeedPreview";
 import { userLabel } from "@/lib/users";
 import { SubmitButton } from "@/components/SubmitButton";
 import { streamsInUse } from "@/lib/streams";
+import { setVodEnabled } from "../vod-actions";
 
 function maskUser(u: string) {
   return u.length <= 4 ? "••••" : `${u.slice(0, 4)}${"•".repeat(Math.min(8, u.length - 4))}`;
@@ -71,6 +72,14 @@ export default async function SourceDetail({
   }
   const guideStats = (guideLog?.stats ?? {}) as GuideStats;
   const watchedNoGuide = await watchedWithoutGuide(id, visibleChannelWhere(id));
+  // Films & series (Xtream only): how many categories are shown, per kind.
+  const vodCounts = isM3u ? [] : await db.vodCategory.groupBy({ by: ["kind", "hidden"], where: { sourceId: id }, _count: { _all: true } });
+  const vodTally = (kind: "FILM" | "SERIES") => {
+    const of = (hidden: boolean) => vodCounts.find((c) => c.kind === kind && c.hidden === hidden)?._count._all ?? 0;
+    return { shown: of(false), total: of(false) + of(true) };
+  };
+  const films = vodTally("FILM");
+  const series = vodTally("SERIES");
 
   const lastLog = source.syncLogs[0];
   const syncTone = (s: string) => (s === "ERROR" ? "error" : s === "RUNNING" ? "info" : "success");
@@ -225,6 +234,37 @@ export default async function SourceDetail({
           <p style={{ margin: "8px 0 0" }}><Link href={`/admin/sources/${id}/players`}>Logins, switching and more →</Link></p>
         )}
       </div>
+
+      {!isM3u && (
+        <>
+          <h2 id="films">Films &amp; series</h2>
+          <div className="card">
+            <div className="list-row" style={{ paddingTop: 0 }}>
+              {source.vodEnabled ? <Status tone="success" label="On for this playlist" /> : <Status tone="neutral" label="Off" />}
+              <span className="muted" style={{ fontSize: "13px" }}>
+                {source.vodEnabled
+                  ? "Players that have their own switch on see the categories shown below. Titles play straight from the provider."
+                  : "Players don't see films or series. Turn it on here, then on each player that should have them."}
+              </span>
+              <span className="spacer" />
+              <form action={setVodEnabled}>
+                <input type="hidden" name="sourceId" value={id} />
+                <input type="hidden" name="on" value={source.vodEnabled ? "0" : "1"} />
+                <SubmitButton className="secondary" pendingText="Saving…">{source.vodEnabled ? "Turn off" : "Turn on"}</SubmitButton>
+              </form>
+            </div>
+            <p style={{ margin: "8px 0 0", fontSize: "13px" }}>
+              Films: <strong>{films.shown}</strong> of {films.total} categories shown · Series: <strong>{series.shown}</strong> of {series.total} shown ·{" "}
+              <Link href={`/admin/sources/${id}/vod?kind=films`}>Choose films and series</Link>
+            </p>
+            {films.total + series.total === 0 && (
+              <p className="muted" style={{ margin: "6px 0 0", fontSize: "12px" }}>
+                The provider&apos;s film and series categories appear after the next sync.
+              </p>
+            )}
+          </div>
+        </>
+      )}
 
       <h2 id="guide">Guide (EPG)</h2>
       <div className="card">

@@ -1,5 +1,5 @@
 // The header every playlist tab shares: back link, name and status, Sync/Test buttons, the page's
-// messages, and the tabs (Overview · Players · Categories · Guide · Logos · Settings).
+// messages, and the tabs (Overview · Players · Categories · Films & series (Xtream) · Guide · Logos · Settings).
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { ArrowLeft } from "lucide-react";
@@ -16,7 +16,7 @@ import type { GuideStats } from "@/components/GuideCoverage";
 import { syncSourceAction, testSourceAction } from "../actions";
 import { AutoRefresh } from "../AutoRefresh";
 
-export type SourceTab = "overview" | "players" | "categories" | "guide" | "logos" | "settings";
+export type SourceTab = "overview" | "players" | "categories" | "films" | "guide" | "logos" | "settings";
 
 const ERRORS: Record<string, string> = {
   test: "Connection test failed. See the error below.",
@@ -33,6 +33,7 @@ const ERRORS: Record<string, string> = {
   unassigned: "Give this playlist to someone first: players belong to a person.",
   hasPlayers: "Players use this playlist, so it can't change owner. Move them to another of the owner's playlists, or revoke them, first.",
   owner: "That person doesn't exist any more.",
+  vodtype: "Films and series are only available on Xtream Codes playlists.",
 };
 const NOTICES: Record<string, string> = {
   renamed: "Playlist renamed.",
@@ -50,6 +51,8 @@ const NOTICES: Record<string, string> = {
   epg: "Guide feed added. Click the refresh button (↻) next to the guide count to load it.",
   epgedit: "Feed saved. A new time shift is applied at the next guide refresh (within a few minutes).",
   guide: "Guide refresh started. It takes a few minutes; see progress under EPG.",
+  vodOn: "Films & series are on for this playlist. Each player needs its own switch on too, and only the categories you show are offered.",
+  vodOff: "Films & series are off for this playlist. No player sees them now.",
 };
 
 export type HeaderMessages = { error?: string; ok?: string; fixes?: string; ids?: string };
@@ -87,6 +90,8 @@ export async function SourceHeader({ id, tab, messages = {} }: { id: string; tab
     { key: "overview", label: "Overview", href: `/admin/sources/${id}` },
     { key: "players", label: "Players", href: `/admin/sources/${id}/players`, n: String(source._count.playerLogins) },
     { key: "categories", label: "Categories", href: `/admin/sources/${id}/categories`, n: `${visibleCategories}/${source._count.categories}` },
+    // Xtream playlists only: the films and series picker lives under this tab.
+    ...(source.type === "XTREAM" ? [{ key: "films" as const, label: "Films & series", href: `/admin/sources/${id}/vod` }] : []),
     { key: "guide", label: "Guide", href: `/admin/sources/${id}/guide`, n: guidePct },
     { key: "logos", label: "Logos", href: `/admin/sources/${id}/logos` },
     { key: "settings", label: "Settings", href: `/admin/sources/${id}/settings` },

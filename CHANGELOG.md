@@ -2,6 +2,10 @@
 
 What changed in each release. Updating: run the installer again (see the README).
 
+## Unreleased
+
+- Films & series from Xtream Codes playlists, off by default. A playlist's Overview has a Films & series card with a switch, how many categories are shown, and a picker with Films and Series tabs. New categories start hidden, so nothing reaches a TV until you show it; show or hide all matching a search. Each player has its own switch too, on the playlist's Players tab. TVs get the lists and details from the provider; every play is a redirect to the provider, so video never passes through TV Tender. Plays show up as "Film: …" or "Series: …", and count toward streams in use. The provider's login and server address are kept out of error and sync messages. Plain M3U playlists are unchanged.
+
 ## 0.8.6 (2026-12-08)
 
 - Settings → Network: choose how TVs reach the server in the browser instead of in the installer (only at home, other homes over HTTPS or Tailscale, or your own reverse proxy). It checks the setup (ports, domain, Cloudflare's orange cloud, Tailscale), lists what to do on the router, and switches after you type your password again. Then you have 5 minutes to press Keep, on the old address or the new one; if you don't, or the new setup doesn't start, the previous one comes back by itself and an alert says why. Shows whether the HTTPS certificate works (#25).

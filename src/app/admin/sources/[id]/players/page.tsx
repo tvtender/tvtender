@@ -12,6 +12,7 @@ import { appName } from "@/lib/activity";
 import { timeAgo } from "@/lib/status";
 import { userLabel } from "@/lib/users";
 import { createPlayerLogin, deletePlayerLogin, movePlayerLogin, revokePlayerLogin } from "../../player-actions";
+import { setPlayerVod } from "../../vod-actions";
 import { SourceHeader } from "../SourceHeader";
 
 export default async function SourcePlayers({
@@ -105,6 +106,21 @@ export default async function SourcePlayers({
               ) : (
                 <div style={{ display: "grid", gap: "8px" }}>
                   <PlayerLoginDetails login={l} />
+                  {source.type === "XTREAM" && (
+                    <form action={setPlayerVod} className="inline">
+                      <input type="hidden" name="id" value={l.id} />
+                      <input type="hidden" name="sourceId" value={id} />
+                      <input type="hidden" name="on" value={l.vodEnabled ? "0" : "1"} />
+                      <span>
+                        Films &amp; series on this player:{" "}
+                        {l.vodEnabled ? <span className="badge">on</span> : <span className="muted">off</span>}
+                        {!source.vodEnabled && <span className="muted"> · the playlist has them off</span>}
+                      </span>
+                      <SubmitButton className="secondary" pendingText="Saving…">
+                        {l.vodEnabled ? "Turn off for this player" : "Turn on for this player"}
+                      </SubmitButton>
+                    </form>
+                  )}
                   {otherSources.length + pool.length > 0 && (
                     <form action={movePlayerLogin} className="inline">
                       <input type="hidden" name="id" value={l.id} />
