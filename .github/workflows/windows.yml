@@ -18,9 +18,11 @@ jobs:
   windows:
     runs-on: windows-latest
     timeout-minutes: 60
-    env:
-      OUT: ${{ github.workspace }}\..\tvt-build
     steps:
+      # Outside the checkout (build.ps1 copies every file in it) and without "..", which upload-artifact refuses.
+      - name: Build folder
+        shell: pwsh
+        run: '"OUT=$env:RUNNER_TEMP\tvt-build" >> $env:GITHUB_ENV'
       - uses: actions/checkout@v7
       - uses: actions/setup-node@v7
         with:
