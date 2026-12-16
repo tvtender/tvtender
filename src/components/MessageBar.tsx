@@ -13,11 +13,14 @@ export function MessageBar({
   tone,
   title,
   children,
+  action,
   dismissible = true,
 }: {
   tone: Tone;
   title?: React.ReactNode;
   children?: React.ReactNode;
+  /** A button or link shown at the right end of the bar. */
+  action?: React.ReactNode;
   dismissible?: boolean;
 }) {
   const [open, setOpen] = useState(true);
@@ -36,6 +39,7 @@ export function MessageBar({
         {title && <strong>{title}</strong>}
         {children && <span>{children}</span>}
       </div>
+      {action && <div className="msgbar-action">{action}</div>}
       {dismissible && (
         <button type="button" className="icon-btn" onClick={dismiss} aria-label="Dismiss">
           <X size={16} aria-hidden="true" />

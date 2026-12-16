@@ -953,7 +953,7 @@ export async function runChecks({ base: B, provider: PROV, shotsDir: SHOTS, chan
       await kitchen().locator('button:has-text("Turn off for this player")').click();
       await until(async () => {
         await page.goto(`${B}/admin/sources/${alice}/players`);
-        return (await text()).includes("1 of 2 players don't get films & series yet.");
+        return (await text()).includes("Kitchen doesn't get films & series yet.");
       }, "the Players tab doesn't say a player is missing films & series");
       await shot("vod-players-missing");
       await page.goto(`${B}/admin/sources/${alice}`);

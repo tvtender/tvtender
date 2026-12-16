@@ -49,7 +49,11 @@ export default async function SourcePlayers({
   const otherLogins = otherSources.flatMap((o) => o.playerLogins.map((l) => ({ ...l, sourceName: o.name })));
   // After "Add player", open the new player's login so it can be typed into the TV.
   const active = source.playerLogins.filter((l) => !l.revokedAt);
-  const vodOff = source.type === "XTREAM" && source.vodEnabled ? active.filter((l) => !l.vodEnabled).length : 0;
+  const vodOffNames = source.type === "XTREAM" && source.vodEnabled ? active.filter((l) => !l.vodEnabled).map((l) => l.name) : [];
+  const vodOff = vodOffNames.length;
+  // "Kitchen doesn't …", "Kitchen and Bedroom don't …"; with more, a count.
+  const vodOffWho =
+    vodOff === 1 ? `${vodOffNames[0]} doesn't` : vodOff <= 3 ? `${vodOffNames.slice(0, -1).join(", ")} and ${vodOffNames[vodOff - 1]} don't` : `${vodOff} of ${active.length} players don't`;
   const newest = ok === "login" ? [...source.playerLogins].reverse().find((l) => !l.revokedAt)?.id : undefined;
 
   return (
@@ -59,14 +63,16 @@ export default async function SourcePlayers({
         <MessageBar
           tone="info"
           dismissible={false}
-          title={`${vodOff === active.length ? (vodOff === 1 ? "This player doesn't" : "These players don't") : `${vodOff} of ${active.length} players don't`} get films & series yet.`}
+          title={`${vodOffWho} get films & series yet.`}
+          action={
+            <form action={setAllPlayersVod}>
+              <input type="hidden" name="sourceId" value={id} />
+              <input type="hidden" name="back" value="players" />
+              <SubmitButton pendingText="Saving…">Turn on for all players</SubmitButton>
+            </form>
+          }
         >
-          This playlist has them on; each player has its own switch.{" "}
-          <form action={setAllPlayersVod} style={{ display: "inline" }}>
-            <input type="hidden" name="sourceId" value={id} />
-            <input type="hidden" name="back" value="players" />
-            <SubmitButton pendingText="Saving…">Turn on for all players</SubmitButton>
-          </form>
+          They&apos;re on for this playlist, but each player has its own switch.
         </MessageBar>
       )}
       <div className="card">

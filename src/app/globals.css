@@ -247,6 +247,7 @@ svg.tone-success, svg.tone-warning, svg.tone-error, svg.tone-info, svg.tone-neut
 .msgbar-icon { flex: none; margin-top: 2px; }
 .msgbar-body { flex: 1; min-width: 0; display: flex; flex-wrap: wrap; column-gap: 6px; }
 .msgbar-body > span { color: var(--text); }
+.msgbar-action { flex: none; margin: -5px 0; }
 .msgbar-meta { flex: none; color: var(--muted); font-size: 12px; padding-right: 4px; }
 .msgbar .icon-btn { width: 24px; height: 24px; min-height: 24px; margin: -2px 0; }
 .msgbar.success { background: #052505; border-color: #107c10; }
