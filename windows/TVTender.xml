@@ -1,0 +1,25 @@
+<!-- WinSW service definition: TVTender.exe (WinSW 2.x, renamed) reads this file next to it. -->
+<service>
+  <id>TVTender</id>
+  <name>TV Tender</name>
+  <description>Manages channel lists, guides and logins for the TV apps in this home. http://localhost:3100</description>
+  <executable>%BASE%\node\node.exe</executable>
+  <arguments>"%BASE%\launcher.mjs"</arguments>
+  <workingdirectory>%BASE%</workingdirectory>
+  <env name="TVT_DATA" value="%ProgramData%\TV Tender" />
+  <startmode>Automatic</startmode>
+  <!-- Stop gets Ctrl+C to node (launcher stops the app, then Postgres with a fast shutdown). -->
+  <stopparentprocessfirst>true</stopparentprocessfirst>
+  <stoptimeout>45 sec</stoptimeout>
+  <!-- Ask Windows to stop us early on shutdown/restart, while there's time for a clean Postgres stop. -->
+  <preshutdown>true</preshutdown>
+  <preshutdownTimeout>60 sec</preshutdownTimeout>
+  <onfailure action="restart" delay="10 sec" />
+  <onfailure action="restart" delay="30 sec" />
+  <resetfailure>1 hour</resetfailure>
+  <logpath>%ProgramData%\TV Tender\logs</logpath>
+  <log mode="roll-by-size">
+    <sizeThreshold>10240</sizeThreshold>
+    <keepFiles>5</keepFiles>
+  </log>
+</service>
