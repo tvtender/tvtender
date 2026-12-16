@@ -112,10 +112,11 @@ ${boot}`);
   // on the 448 MB rig, which has the cap). Read from the compose file so the two can't drift apart.
   const composeNodeOptions = /^\s*NODE_OPTIONS:\s*(\S.*?)\s*$/m.exec(readFileSync(join(root, "install", "docker-compose.yml"), "utf8"))?.[1];
   if (!composeNodeOptions) throw new Error("NODE_OPTIONS not found in install/docker-compose.yml");
-  const startApp = () => {
+  // extraEnv: a restart can run the app as another kind of install (the Windows check passes TVTENDER_INSTALL).
+  const startApp = (extraEnv = {}) => {
     const child = spawn(process.execPath, ["server.js"], {
       cwd: standalone,
-      env: { ...env, NODE_OPTIONS: composeNodeOptions, PORT: String(appPort), HOSTNAME: "127.0.0.1", SPORTS_SCHEDULE_URL: `http://127.0.0.1:${providerPort}/espn`, UPDATE_CHECK_URL: `http://127.0.0.1:${providerPort}/github/releases/latest`, STREAMS_CHECK_DELAY_MS: "1000", CONTROL_DIR: control },
+      env: { ...env, NODE_OPTIONS: composeNodeOptions, PORT: String(appPort), HOSTNAME: "127.0.0.1", SPORTS_SCHEDULE_URL: `http://127.0.0.1:${providerPort}/espn`, UPDATE_CHECK_URL: `http://127.0.0.1:${providerPort}/github/releases/latest`, STREAMS_CHECK_DELAY_MS: "1000", CONTROL_DIR: control, ...extraEnv },
       stdio: ["ignore", "pipe", "pipe"],
     });
     child.stdout.on("data", (d) => (appLog += d));
@@ -124,11 +125,11 @@ ${boot}`);
   };
   app = startApp();
   await waitFor(`${base}/api/health`);
-  const restartApp = async () => {
+  const restartApp = async (extraEnv = {}) => {
     const old = app;
     old.kill();
     await new Promise((ok) => old.once("exit", ok));
-    app = startApp();
+    app = startApp(extraEnv);
     await waitFor(`${base}/api/health`);
   };
 

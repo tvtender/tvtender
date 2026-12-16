@@ -141,6 +141,7 @@ log(`TV apps will be given ${publicUrl || "the address the admin page is opened 
 const appEnv = {
   ...process.env,
   NODE_ENV: "production",
+  TVTENDER_INSTALL: "windows", // the admin shows the Windows installer for updates, not the Docker command
   NEXT_TELEMETRY_DISABLED: "1",
   PORT: String(cfg.port),
   HOSTNAME: "0.0.0.0",

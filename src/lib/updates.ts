@@ -6,6 +6,13 @@ import { appVersion } from "./version";
 
 const LATEST = process.env.UPDATE_CHECK_URL || "https://api.github.com/repos/tvtender/tvtender/releases/latest";
 export const UPDATE_COMMAND = "curl -fsSL https://github.com/tvtender/tvtender/releases/latest/download/install.sh | sh";
+
+/** Installed with the Windows installer (windows/launcher.mjs says so), not with Docker. */
+export const isWindowsInstall = () => process.env.TVTENDER_INSTALL === "windows";
+
+/** The Windows installer of a release (release.yml attaches it): running it over the old one updates in place. */
+export const windowsSetupUrl = (version: string) =>
+  `https://github.com/tvtender/tvtender/releases/download/v${version}/TVTender-${version}-setup.exe`;
 const MONTH_MS = 30 * 24 * 60 * 60_000;
 
 /** 1 when a is newer than b, -1 when older, 0 when the same ("1.10.0" > "1.9.2", "0.9.0" > "0.9.0-rc.2" > "0.9.0-rc.1"). */
