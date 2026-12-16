@@ -50,10 +50,10 @@ export default async function VodPicker({
     <>
       <SourceHeader id={id} tab="films" />
       {n != null && (
-        <MessageBar tone="success" title={`${Number(n).toLocaleString()} ${series ? "series" : "film"} ${Number(n) === 1 ? "category" : "categories"} ${done === "hidden" ? "hidden" : "shown"}.`} />
+        <MessageBar tone="success" title={`${Number(n).toLocaleString()} ${series ? "series" : "movie"} ${Number(n) === 1 ? "category" : "categories"} ${done === "hidden" ? "hidden" : "shown"}.`} />
       )}
       {!source.vodEnabled && (
-        <MessageBar tone="warning" title="Films & series are off for this playlist.">
+        <MessageBar tone="warning" title="Movies & series are off for this playlist.">
           Nothing here reaches a TV until you turn them on for the playlist on its page, and for each player.
         </MessageBar>
       )}
@@ -62,9 +62,9 @@ export default async function VodPicker({
         categories start hidden.
       </p>
 
-      <nav className="page-tabs" aria-label="Films and series">
+      <nav className="page-tabs" aria-label="Movies and series">
         <Link href={`/admin/sources/${id}/vod?kind=films`} className={!series ? "active" : undefined} aria-current={!series ? "page" : undefined}>
-          Films
+          Movies
         </Link>
         <Link href={`/admin/sources/${id}/vod?kind=series`} className={series ? "active" : undefined} aria-current={series ? "page" : undefined}>
           Series
@@ -105,7 +105,7 @@ export default async function VodPicker({
 
         {rows.length === 0 ? (
           <p className="empty">
-            No {series ? "series" : "film"} categories yet. They appear after the playlist&apos;s next sync, or when you sync it now.
+            No {series ? "series" : "movie"} categories yet. They appear after the playlist&apos;s next sync, or when you sync it now.
           </p>
         ) : list.length === 0 ? (
           <p className="empty">No categories match that search.</p>

@@ -156,7 +156,7 @@ export default async function SportsPage({ searchParams }: { searchParams: Promi
           Settings
           <span className="meta">
             {" "}
-            · Event guide {settings.eventGuide ? "on" : "off"} · {fav.size} favourite team{fav.size === 1 ? "" : "s"}
+            · Event guide {settings.eventGuide ? "on" : "off"} · {fav.size} favorite team{fav.size === 1 ? "" : "s"}
           </span>
         </summary>
         <form action={saveSportsSettings}>
@@ -173,7 +173,7 @@ export default async function SportsPage({ searchParams }: { searchParams: Promi
               </span>
             </label>
           </div>
-          <h3>Favourite teams</h3>
+          <h3>Favorite teams</h3>
           <p className="hint">Their games are listed first on this page. Nothing changes on the TVs.</p>
           {PRO_LEAGUES.map((league) => {
             const teams = teamOptions(league);

@@ -63,7 +63,7 @@ export default async function SourcePlayers({
         <MessageBar
           tone="info"
           dismissible={false}
-          title={`${vodOffWho} get films & series yet.`}
+          title={`${vodOffWho} get movies & series yet.`}
           action={
             <form action={setAllPlayersVod}>
               <input type="hidden" name="sourceId" value={id} />
@@ -106,7 +106,7 @@ export default async function SourcePlayers({
                     </span>
                   )}
                   {!l.revokedAt && source.type === "XTREAM" && source.vodEnabled && l.vodEnabled && (
-                    <span className="badge" title="This player gets the films and series you show">Films &amp; series</span>
+                    <span className="badge" title="This player gets the movies and series you show">Movies &amp; series</span>
                   )}
                   <span className="spacer" />
                 </>
@@ -138,7 +138,7 @@ export default async function SourcePlayers({
                       <input type="hidden" name="sourceId" value={id} />
                       <input type="hidden" name="on" value={l.vodEnabled ? "0" : "1"} />
                       <span>
-                        Films &amp; series on this player:{" "}
+                        Movies &amp; series on this player:{" "}
                         {l.vodEnabled ? <span className="badge">on</span> : <span className="muted">off</span>}
                         {!source.vodEnabled && (
                           <span className="muted">

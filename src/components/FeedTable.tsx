@@ -63,8 +63,8 @@ export function FeedTable({ feeds, editing, page }: { feeds: FeedRowData[]; edit
           </span>
           <span className="spacer" />
           <span className="muted feed-stats">
-            {e.channelCount.toLocaleString()} channels · {e.programCount.toLocaleString()} programmes · {ago(e.lastSyncAt)}
-            {e.shiftMinutes !== 0 && <> · <span title="Programme times are moved by this much">times {shiftLabel(e.shiftMinutes)}</span></>}
+            {e.channelCount.toLocaleString()} channels · {e.programCount.toLocaleString()} programs · {ago(e.lastSyncAt)}
+            {e.shiftMinutes !== 0 && <> · <span title="Program times are moved by this much">times {shiftLabel(e.shiftMinutes)}</span></>}
             {e.enabled && e.dataUntil && (() => {
               const left = e.dataUntil.getTime() - Date.now();
               const cls = left <= 0 ? "error" : left < LOW_MS ? "warn-text" : undefined;
@@ -110,7 +110,7 @@ export function FeedTable({ feeds, editing, page }: { feeds: FeedRowData[]; edit
                 Name <input name="name" defaultValue={e.name} maxLength={80} required />
               </label>
             )}
-            <label title="For a feed whose programmes start too early or too late: they all move by this much">
+            <label title="For a feed whose programs start too early or too late: they all move by this much">
               Move times by{" "}
               <select name="shiftMinutes" defaultValue={String(e.shiftMinutes)}>
                 {SHIFTS.map((m) => (

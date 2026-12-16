@@ -125,7 +125,7 @@ export default async function CategoriesPage({
                 confirm={
                   `Stop importing ${hiddenStored.length === 1 ? "the hidden category" : `the ${hiddenStored.length} hidden categories`}? Their ${hiddenStoredChannels.toLocaleString()} channels are removed now and skipped at every sync.` +
                   (listEntries || favorites
-                    ? ` ${[listEntries && `${listEntries} own-list entr${listEntries === 1 ? "y" : "ies"}`, favorites && `${favorites} favourite${favorites === 1 ? "" : "s"}`].filter(Boolean).join(" and ")} use these channels and will show as missing until the category is imported again.`
+                    ? ` ${[listEntries && `${listEntries} own-list entr${listEntries === 1 ? "y" : "ies"}`, favorites && `${favorites} favorite${favorites === 1 ? "" : "s"}`].filter(Boolean).join(" and ")} use these channels and will show as missing until the category is imported again.`
                     : "") +
                   " Renames and guide matches on these channels are lost. You can import a category again at any time."
                 }

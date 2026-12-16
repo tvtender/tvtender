@@ -247,7 +247,7 @@ export default async function GuideMatchPage({
                                 Now: <strong>{p.title}</strong> · {minutesLeft(p.stop, now)}
                               </span>
                             ) : (
-                              <span className="on-now muted" title="The guide has nothing for this channel right now. If it was just matched, programmes load at the next guide refresh.">
+                              <span className="on-now muted" title="The guide has nothing for this channel right now. If it was just matched, programs load at the next guide refresh.">
                                 Nothing on now in the guide
                               </span>
                             );

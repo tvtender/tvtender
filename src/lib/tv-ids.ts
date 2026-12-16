@@ -214,8 +214,8 @@ export function tvIdsParam(k: TvIdsKept): string | null {
 /** "Favourites and channel picks on the TV carried over for 412 of 430 channels." */
 export function tvIdsNote(param: string | undefined): string | null {
   if (!param) return null;
-  if (param === "pending") return "The TV's favourites will carry over as soon as the new playlist's channels finish loading.";
+  if (param === "pending") return "The TV's favorites will carry over as soon as the new playlist's channels finish loading.";
   const [kept, total] = param.split(".").map((x) => Number(x) || 0);
   if (!total) return null;
-  return `Favourites on the TV carried over for ${kept.toLocaleString()} of ${total.toLocaleString()} channels (the rest had no clear match).`;
+  return `Favorites on the TV carried over for ${kept.toLocaleString()} of ${total.toLocaleString()} channels (the rest had no clear match).`;
 }

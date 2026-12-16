@@ -305,7 +305,7 @@ export async function refreshGuides(): Promise<void> {
     const stored = feeds.filter((f) => files.has(f.id));
     for (const [i, f] of stored.entries()) {
       const path = files.get(f.id)!;
-      setStep(3, i + 1, stored.length, f.name, `Storing ${f.name} programmes…`);
+      setStep(3, i + 1, stored.length, f.name, `Storing ${f.name} programs…`);
       try {
         const keep = kept.get(f.id) ?? [];
         const want = new Set(wanted.get(f.id) ?? []);
@@ -313,7 +313,7 @@ export async function refreshGuides(): Promise<void> {
         const count = await storeProgrammes(f.id, path, want, keep, f.shiftMinutes);
         await db.epgSource.update({ where: { id: f.id }, data: { programCount: count, lastSyncAt: new Date(), lastError: null } });
       } catch (err) {
-        console.error(`[guide] programmes for ${f.name} failed: ${msg(err)}`);
+        console.error(`[guide] programs for ${f.name} failed: ${msg(err)}`);
         failed.add(f.name);
         await db.epgSource.update({ where: { id: f.id }, data: { lastError: msg(err) } });
       }

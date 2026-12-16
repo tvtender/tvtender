@@ -245,12 +245,12 @@ export default async function SourceDetail({
 
       {!isM3u && (
         <>
-          <h2 id="films">Films &amp; series</h2>
+          <h2 id="films">Movies &amp; series</h2>
           <div className="card">
             <p className="muted" style={{ margin: "0 0 10px", fontSize: "13px" }}>
               {vodReady
-                ? `${vodPlayersOn === 1 ? "1 player gets" : `${vodPlayersOn} players get`} films and series. Titles play straight from the provider.`
-                : "A TV gets films and series after these three steps. Titles play straight from the provider."}
+                ? `${vodPlayersOn === 1 ? "1 player gets" : `${vodPlayersOn} players get`} movies and series. Titles play straight from the provider.`
+                : "A TV gets movies and series after these three steps. Titles play straight from the provider."}
             </p>
             <ol className="vod-steps">
               <li className={source.vodEnabled ? "done" : "now"}>
@@ -274,11 +274,11 @@ export default async function SourceDetail({
                   <span className="muted">
                     {films.total + series.total === 0
                       ? "The provider's categories appear after the next sync."
-                      : `Films: ${films.shown} of ${films.total} shown · Series: ${series.shown} of ${series.total} shown`}
+                      : `Movies: ${films.shown} of ${films.total} shown · Series: ${series.shown} of ${series.total} shown`}
                   </span>
                 </span>
                 <Link href={`/admin/sources/${id}/vod?kind=films`} className={`button-link${source.vodEnabled && vodShown === 0 ? "" : " secondary"}`}>
-                  Choose films and series
+                  Choose movies and series
                 </Link>
               </li>
               <li className={vodPlayers > 0 && vodPlayersOn === vodPlayers ? "done" : source.vodEnabled && vodShown > 0 ? "now" : "todo"}>
@@ -287,7 +287,7 @@ export default async function SourceDetail({
                   <strong>Turn on for the players</strong>
                   <span className="muted">
                     {vodPlayers === 0
-                      ? "No players yet. New players get films and series when this playlist has them on."
+                      ? "No players yet. New players get movies and series when this playlist has them on."
                       : `${vodPlayersOn} of ${vodPlayers} player${vodPlayers === 1 ? "" : "s"} on`}
                   </span>
                 </span>

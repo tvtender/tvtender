@@ -6,7 +6,7 @@ type Step = NonNullable<ReturnType<typeof guideStatus>["step"]>;
 const STEPS = [
   { label: "Download feeds", from: 0, span: 60 },
   { label: "Match channels and logos", from: 60, span: 15 },
-  { label: "Store programmes", from: 75, span: 25 },
+  { label: "Store programs", from: 75, span: 25 },
 ];
 
 /** "2m 14s", "45s" */
