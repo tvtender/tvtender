@@ -464,7 +464,7 @@ async function syncPlaylist(
     let priority = Math.max(0, ...existing.map((e) => e.priority));
     for (const url of header.guideUrls.slice(0, 5)) {
       if (existing.some((e) => e.url === url)) continue;
-      await db.epgSource.create({ data: { sourceId, name: "Playlist guide (url-tvg)", url, priority: ++priority } });
+      await db.epgSource.create({ data: { sourceId, name: "Playlist guide (url-tvg)", url, fromPlaylist: true, priority: ++priority } });
     }
     return {
       channels: written,

@@ -318,6 +318,8 @@ model EpgSource {
   dataUntil    DateTime?
   /// Moves every programme time by this many minutes (a feed with the wrong time zone). Applied when stored.
   shiftMinutes Int       @default(0)
+  /// Came from the playlist's own guide links (url-tvg), not typed by the admin: may only reach internet addresses.
+  fromPlaylist Boolean   @default(false)
 
   programs Program[]
   channels EpgChannel[]
