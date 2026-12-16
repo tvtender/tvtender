@@ -25,7 +25,7 @@ service, so it starts with the PC, even when nobody is signed in.
 1. Download **TVTender-<version>-setup.exe** from the
    [latest release](https://github.com/tvtender/tvtender/releases/latest) (under *Assets*).
 2. Run it. Windows may show a blue **"Windows protected your PC"** box, because the installer isn't signed with a
-   paid certificate yet. Click **More info**, then **Run anyway**. Then click **Yes** when Windows asks whether
+   paid certificate. Click **More info**, then **Run anyway**. Then click **Yes** when Windows asks whether
    to allow changes.
 3. Click through the installer. One page explains keeping the PC on and TVs in other homes; the defaults are
    right for most people.
