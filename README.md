@@ -17,7 +17,7 @@ a channel they get a redirect and stream straight from the provider. A Raspberry
 
 > [!IMPORTANT]
 > **TV Tender does not host, provide, sell or link to any IPTV service, channels, streams or content.**
-> It's management software only: it organises subscriptions you already have from a provider of your choice.
+> It's management software only: it organizes subscriptions you already have from a provider of your choice.
 > The project has no affiliation with any provider and includes no playlists, server addresses or logins.
 > You're responsible for making sure your subscriptions and how you use them are legal where you live and
 > allowed by your provider's terms. See [Disclaimer](#disclaimer).
@@ -117,7 +117,7 @@ monthly check (off by default).
 ### Backups
 
 `~/tvtender/backup.sh` writes a compressed database dump to `~/tvtender/backups/` and keeps the newest 14 (a few
-MB each; guide programmes are left out because the next refresh rebuilds them). Run it nightly from your
+MB each; guide programs are left out because the next refresh rebuilds them). Run it nightly from your
 crontab:
 
 ```sh
@@ -221,10 +221,10 @@ all with comments.
   backup address failing, or a TV not connecting for days. Alerts open once and clear by themselves.
   Optionally (off by default), TV Tender asks the provider how many streams are in use after each channel
   start: the count shows on People, and an alert names the TVs when every stream was taken.
-- **Favourites that stay.** TVs see TV Tender's own channel ids. When the provider renumbers channels, the sync
-  re-links them, so favourites and channel lists on the TV keep working. When you move a TV to another
+- **Favorites that stay.** TVs see TV Tender's own channel ids. When the provider renumbers channels, the sync
+  re-links them, so favorites and channel lists on the TV keep working. When you move a TV to another
   playlist (even another provider), channels that clearly match by name keep the ids that TV already knew, so
-  its favourites carry over; other TVs are not affected.
+  its favorites carry over; other TVs are not affected.
 - **Fallback channel logos** from the [tv-logos](https://github.com/tv-logo/tv-logos) library or the guide
   feed's icons, and current **team logos** for single-team NFL, MLB, NBA and NHL channels. Logos are hotlinked:
   TVs load them from their source, and TV Tender stores and serves no images.
@@ -254,7 +254,7 @@ web protocol:
    `/timeshift/…`).
 
 The **username and password are part of every URL**. That is how the protocol works, not something an app or
-server can opt out of. Channel ids matter too: apps store favourites and recently watched channels by them.
+server can opt out of. Channel ids matter too: apps store favorites and recently watched channels by them.
 
 ### What TV Tender does with it
 
@@ -355,13 +355,13 @@ See [CONTRIBUTING.md](CONTRIBUTING.md) before opening a pull request.
 ## Roadmap
 
 - Android app on the same API, for TV and phone, with alerts as notifications on the admin's phone
-- Profiles: PINs, favourites, kids restrictions
+- Profiles: PINs, favorites, kids restrictions
 - M3U playlist upload (a file instead of a URL)
 - One combined player login across all of a person's playlists, with failover
 - Detect and hide dead channels
 - A "live sports now" page and category
 
-## Licence
+## License
 
 [GNU AGPL-3.0](LICENSE). You can use, change and share TV Tender freely; if you run a changed version for
 other people over a network, you must offer them its source code.
@@ -373,7 +373,7 @@ sell, resell, recommend or link to any IPTV service, and it contains no channel 
 provider addresses or credentials. Video is streamed directly from your provider to your player; it isn't
 stored, copied or relayed by TV Tender.
 
-The free guide (EPG) presets point to public XMLTV listings feeds that contain programme schedules only, no
+The free guide (EPG) presets point to public XMLTV listings feeds that contain program schedules only, no
 video.
 
 You alone are responsible for the subscriptions you add and for complying with copyright law, your

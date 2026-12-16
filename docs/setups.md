@@ -89,7 +89,7 @@ changes.
 5. **Set up each TV** with `https://tv.example.com`.
 
 > [!NOTE]
-> **Using Cloudflare for DNS?** With built-in HTTPS, leave the record *DNS only* (grey cloud). Behind the
+> **Using Cloudflare for DNS?** With built-in HTTPS, leave the record *DNS only* (gray cloud). Behind the
 > orange cloud, every visitor would look like a Cloudflare address, so sign-in limits would count everyone
 > together. To use Cloudflare's proxy, run [your own reverse proxy](#your-own-reverse-proxy) with Cloudflare's
 > addresses as trusted proxies.
@@ -185,7 +185,7 @@ Already running Caddy, nginx, Traefik or a Cloudflare setup on the same machine?
 
 - **What the provider sees.** Channel list, guide and account checks come from the server's address, a few
   times a day. Video comes from each TV's own address, and the provider's connection limit counts TVs that
-  are watching, not the server. A few providers refuse data-centre addresses for logins: if syncing fails on
+  are watching, not the server. A few providers refuse data-center addresses for logins: if syncing fails on
   a VPS but works from home, that's the likely reason.
 - **Some apps can't follow https to http.** Most providers stream over plain http. TiviMate, IPTV Smarters,
   VLC and mpv-based players follow the redirect fine. Some apps built on Android's stock player don't: see
