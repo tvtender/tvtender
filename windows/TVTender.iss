@@ -199,7 +199,10 @@ begin
   PowerShell(
     '$d = Join-Path $env:ProgramData ''TV Tender''; New-Item -ItemType Directory -Force $d | Out-Null; ' +
     'icacls $d /setowner ''*S-1-5-32-544'' /T /C /Q | Out-Null; ' +
-    'icacls $d /inheritance:r /grant:r ''*S-1-5-18:(OI)(CI)F'' ''*S-1-5-32-544:(OI)(CI)F'' /T /C /Q | Out-Null');
+    'icacls $d /inheritance:r /grant:r ''*S-1-5-18:(OI)(CI)F'' ''*S-1-5-32-544:(OI)(CI)F'' /C /Q | Out-Null; ' +
+    { Everything already inside (an update, or a folder from before this was set) just inherits the folder's
+      permissions. Not /grant with /T: (OI)(CI) is invalid on a file, which would leave it with no permissions at all. }
+    'if (Get-ChildItem -Force $d) { icacls (Join-Path $d ''*'') /reset /T /C /Q | Out-Null }');
   { Firewall: TVs on the home network (the Private profile) may reach the port; public Wi-Fi may not. }
   PowerShell(
     'Get-NetFirewallRule -Name TVTender-HTTP -ErrorAction SilentlyContinue | Remove-NetFirewallRule; ' +

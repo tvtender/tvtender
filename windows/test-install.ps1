@@ -71,7 +71,7 @@ try {
   Write-Host "`n$_" -ForegroundColor Red
   foreach ($f in Get-ChildItem "$data\logs" -File -ErrorAction SilentlyContinue) {
     Write-Host "`n----- $($f.Name) (last 60 lines)"
-    Get-Content $f.FullName -Tail 60 | Write-Host
+    try { Get-Content $f.FullName -Tail 60 -ErrorAction Stop | Write-Host } catch { Write-Host "(can't read it: $_)" }
   }
   exit 1
 }
