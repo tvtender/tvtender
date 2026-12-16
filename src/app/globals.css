@@ -327,6 +327,18 @@ form.presets { margin-top: 8px; }
 .checklist { list-style: none; padding: 0; margin: 0; display: grid; gap: 6px; }
 .checklist li { display: flex; align-items: center; gap: 8px; }
 
+/* Films & series: the three steps on a playlist's Overview */
+.vod-steps { list-style: none; padding: 0; margin: 0; display: grid; }
+.vod-steps li { display: flex; align-items: center; gap: 10px; padding: 10px 0; border-top: 1px solid var(--border); flex-wrap: wrap; }
+.vod-steps li:first-child { border-top: 0; padding-top: 0; }
+.vod-steps li:last-child { padding-bottom: 0; }
+.vod-steps li > svg { flex: none; color: var(--muted); }
+.vod-steps li.now > svg { color: var(--accent); }
+.vod-steps li.done > svg { color: var(--ok); }
+.vod-step-text { flex: 1 1 220px; display: flex; flex-wrap: wrap; align-items: center; gap: 4px 10px; font-size: 14px; }
+.vod-step-text .muted { font-size: 13px; }
+.vod-steps li.todo .vod-step-text strong { color: var(--muted); font-weight: 600; }
+
 /* Category picker */
 .group-grid { display: grid; gap: 6px; grid-template-columns: repeat(auto-fill, minmax(160px, 1fr)); }
 .group-chip {

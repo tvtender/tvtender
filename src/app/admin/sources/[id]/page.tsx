@@ -6,7 +6,7 @@ import { db } from "@/lib/db";
 import { describePlaylistUrl } from "@/lib/m3u";
 import { visibleChannelWhere } from "@/lib/player";
 import { WATCHED_DAYS, watchedWithoutGuide } from "@/lib/epg/watched";
-import { RefreshCw, StickyNote } from "lucide-react";
+import { Circle, CircleCheck, RefreshCw, StickyNote } from "lucide-react";
 import { Status } from "@/components/Status";
 import { appName } from "@/lib/activity";
 import { timeAgo } from "@/lib/status";
@@ -20,7 +20,11 @@ import { FeedPreviewCard } from "@/components/FeedPreview";
 import { userLabel } from "@/lib/users";
 import { SubmitButton } from "@/components/SubmitButton";
 import { streamsInUse } from "@/lib/streams";
-import { setVodEnabled } from "../vod-actions";
+import { setAllPlayersVod, setVodEnabled } from "../vod-actions";
+
+function StepIcon({ done }: { done: boolean }) {
+  return done ? <CircleCheck className="tone-success" size={18} aria-label="Done" /> : <Circle size={18} aria-label="To do" />;
+}
 
 function maskUser(u: string) {
   return u.length <= 4 ? "••••" : `${u.slice(0, 4)}${"•".repeat(Math.min(8, u.length - 4))}`;
@@ -80,6 +84,10 @@ export default async function SourceDetail({
   };
   const films = vodTally("FILM");
   const series = vodTally("SERIES");
+  const vodShown = films.shown + series.shown;
+  const vodPlayers = source.playerLogins.filter((l) => !l.revokedAt).length;
+  const vodPlayersOn = source.playerLogins.filter((l) => !l.revokedAt && l.vodEnabled).length;
+  const vodReady = source.vodEnabled && vodShown > 0 && vodPlayersOn > 0;
 
   const lastLog = source.syncLogs[0];
   const syncTone = (s: string) => (s === "ERROR" ? "error" : s === "RUNNING" ? "info" : "success");
@@ -239,29 +247,64 @@ export default async function SourceDetail({
         <>
           <h2 id="films">Films &amp; series</h2>
           <div className="card">
-            <div className="list-row" style={{ paddingTop: 0 }}>
-              {source.vodEnabled ? <Status tone="success" label="On for this playlist" /> : <Status tone="neutral" label="Off" />}
-              <span className="muted" style={{ fontSize: "13px" }}>
-                {source.vodEnabled
-                  ? "Players that have their own switch on see the categories shown below. Titles play straight from the provider."
-                  : "Players don't see films or series. Turn it on here, then on each player that should have them."}
-              </span>
-              <span className="spacer" />
-              <form action={setVodEnabled}>
-                <input type="hidden" name="sourceId" value={id} />
-                <input type="hidden" name="on" value={source.vodEnabled ? "0" : "1"} />
-                <SubmitButton className="secondary" pendingText="Saving…">{source.vodEnabled ? "Turn off" : "Turn on"}</SubmitButton>
-              </form>
-            </div>
-            <p style={{ margin: "8px 0 0", fontSize: "13px" }}>
-              Films: <strong>{films.shown}</strong> of {films.total} categories shown · Series: <strong>{series.shown}</strong> of {series.total} shown ·{" "}
-              <Link href={`/admin/sources/${id}/vod?kind=films`}>Choose films and series</Link>
+            <p className="muted" style={{ margin: "0 0 10px", fontSize: "13px" }}>
+              {vodReady
+                ? `${vodPlayersOn === 1 ? "1 player gets" : `${vodPlayersOn} players get`} films and series. Titles play straight from the provider.`
+                : "A TV gets films and series after these three steps. Titles play straight from the provider."}
             </p>
-            {films.total + series.total === 0 && (
-              <p className="muted" style={{ margin: "6px 0 0", fontSize: "12px" }}>
-                The provider&apos;s film and series categories appear after the next sync.
-              </p>
-            )}
+            <ol className="vod-steps">
+              <li className={source.vodEnabled ? "done" : "now"}>
+                <StepIcon done={source.vodEnabled} />
+                <span className="vod-step-text">
+                  <strong>Turn on for this playlist</strong>
+                  {source.vodEnabled ? <Status tone="success" label="On for this playlist" /> : <Status tone="neutral" label="Off" />}
+                </span>
+                <form action={setVodEnabled}>
+                  <input type="hidden" name="sourceId" value={id} />
+                  <input type="hidden" name="on" value={source.vodEnabled ? "0" : "1"} />
+                  <SubmitButton className={source.vodEnabled ? "secondary" : undefined} pendingText="Saving…">
+                    {source.vodEnabled ? "Turn off" : "Turn on"}
+                  </SubmitButton>
+                </form>
+              </li>
+              <li className={vodShown > 0 ? "done" : source.vodEnabled ? "now" : "todo"}>
+                <StepIcon done={vodShown > 0} />
+                <span className="vod-step-text">
+                  <strong>Show the categories you want</strong>
+                  <span className="muted">
+                    {films.total + series.total === 0
+                      ? "The provider's categories appear after the next sync."
+                      : `Films: ${films.shown} of ${films.total} shown · Series: ${series.shown} of ${series.total} shown`}
+                  </span>
+                </span>
+                <Link href={`/admin/sources/${id}/vod?kind=films`} className={`button-link${source.vodEnabled && vodShown === 0 ? "" : " secondary"}`}>
+                  Choose films and series
+                </Link>
+              </li>
+              <li className={vodPlayers > 0 && vodPlayersOn === vodPlayers ? "done" : source.vodEnabled && vodShown > 0 ? "now" : "todo"}>
+                <StepIcon done={vodPlayers > 0 && vodPlayersOn === vodPlayers} />
+                <span className="vod-step-text">
+                  <strong>Turn on for the players</strong>
+                  <span className="muted">
+                    {vodPlayers === 0
+                      ? "No players yet. New players get films and series when this playlist has them on."
+                      : `${vodPlayersOn} of ${vodPlayers} player${vodPlayers === 1 ? "" : "s"} on`}
+                  </span>
+                </span>
+                {vodPlayersOn < vodPlayers ? (
+                  <form action={setAllPlayersVod}>
+                    <input type="hidden" name="sourceId" value={id} />
+                    <SubmitButton className={source.vodEnabled && vodShown > 0 ? undefined : "secondary"} pendingText="Saving…">
+                      Turn on for all players
+                    </SubmitButton>
+                  </form>
+                ) : (
+                  <Link href={`/admin/sources/${id}/players`} className="button-link secondary">
+                    Players
+                  </Link>
+                )}
+              </li>
+            </ol>
           </div>
         </>
       )}

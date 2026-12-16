@@ -554,7 +554,7 @@ export async function runChecks({ base: B, provider: PROV, shotsDir: SHOTS, chan
   const names = (list) => list.map((c) => c.category_name).sort();
   const playlistVod = async (on) => {
     await page.goto(`${B}/admin/sources/${alice}`);
-    await page.locator("h2#films + div.card").locator(`button:has-text("${on ? "Turn on" : "Turn off"}")`).click();
+    await page.locator("h2#films + div.card").getByRole("button", { name: on ? "Turn on" : "Turn off", exact: true }).click();
     await until(async () => (await page.locator("h2#films + div.card").innerText()).includes(on ? "On for this playlist" : "Off"), `playlist films not ${on ? "on" : "off"}`);
   };
   const livingVod = async (on) => {
@@ -929,6 +929,48 @@ export async function runChecks({ base: B, provider: PROV, shotsDir: SHOTS, chan
     await shot("vod-player-switch");
     expect((await tvJson("get_vod_categories")).length === 2, "films not back with the TV's switch on");
     return "off and on again";
+  });
+  await step("Films & series steps: the Overview shows all three done; a new player gets them; Turn on for all players", async () => {
+    const steps = page.locator("h2#films + div.card");
+    await page.goto(`${B}/admin/sources/${alice}`);
+    const done = await steps.innerText();
+    expect(done.includes("1 of 1 player on") && (await steps.locator("li.done").count()) === 3, `steps not all done: ${done}`);
+    await shot("vod-steps-done");
+    // A new player on a playlist with films & series on gets them, without anyone finding its own switch.
+    await page.goto(`${B}/admin/sources/${alice}/players`);
+    await page.locator('input[aria-label="Player name"]').fill("Kitchen");
+    await Promise.all([page.waitForURL(/ok=login/), page.locator('button:has-text("+ Add player")').click()]);
+    const kitchen = () => page.locator(".player-row", { has: page.locator("strong", { hasText: /^Kitchen$/ }) });
+    try {
+      let row = "";
+      await until(async () => {
+        await page.goto(`${B}/admin/sources/${alice}/players`);
+        row = (await kitchen().innerText()).replace(/\s+/g, " ");
+        return (await kitchen().locator(".badge", { hasText: "Films & series" }).count()) === 1;
+      }, "a new player didn't get films & series").catch((err) => { throw new Error(`${err.message}: ${row}`); });
+      await kitchen().locator('button[aria-label^="Login and details for Kitchen"]').click();
+      // Off for Kitchen: the Players tab and the Overview say a player is missing them, and one button fixes it.
+      await kitchen().locator('button:has-text("Turn off for this player")').click();
+      await until(async () => {
+        await page.goto(`${B}/admin/sources/${alice}/players`);
+        return (await text()).includes("1 of 2 players don't get films & series yet.");
+      }, "the Players tab doesn't say a player is missing films & series");
+      await shot("vod-players-missing");
+      await page.goto(`${B}/admin/sources/${alice}`);
+      expect((await steps.innerText()).includes("1 of 2 players on"), "the Overview doesn't count the player that's off");
+      await shot("vod-steps-player-off");
+      await Promise.all([page.waitForURL(/ok=vodAll/), steps.locator('button:has-text("Turn on for all players")').click()]);
+      expect((await steps.innerText()).includes("2 of 2 players on"), "Turn on for all players left a player off");
+    } finally {
+      await page.goto(`${B}/admin/sources/${alice}/players`);
+      await page.locator('summary[aria-label="More actions for Kitchen"]').click();
+      await kitchen().locator('button:has-text("Revoke (stops working now)")').click();
+      await until(async () => (await kitchen().locator(".status", { hasText: "Revoked" }).count()) === 1, "Kitchen not revoked");
+      await page.locator('summary[aria-label="More actions for Kitchen"]').click();
+      await kitchen().locator('button.menu-item:has-text("Delete")').click();
+      await until(async () => (await kitchen().count()) === 0, "Kitchen not deleted");
+    }
+    return "three steps done; new player on; 1 of 2 shown on both pages; all players on";
   });
   await step("Playlist switch off hides films and series from every TV on it; back on restores them", async () => {
     await playlistVod(false);

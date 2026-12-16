@@ -12,7 +12,8 @@ import { appName } from "@/lib/activity";
 import { timeAgo } from "@/lib/status";
 import { userLabel } from "@/lib/users";
 import { createPlayerLogin, deletePlayerLogin, movePlayerLogin, revokePlayerLogin } from "../../player-actions";
-import { setPlayerVod } from "../../vod-actions";
+import { setAllPlayersVod, setPlayerVod } from "../../vod-actions";
+import { MessageBar } from "@/components/MessageBar";
 import { SourceHeader } from "../SourceHeader";
 
 export default async function SourcePlayers({
@@ -47,11 +48,27 @@ export default async function SourcePlayers({
   });
   const otherLogins = otherSources.flatMap((o) => o.playerLogins.map((l) => ({ ...l, sourceName: o.name })));
   // After "Add player", open the new player's login so it can be typed into the TV.
+  const active = source.playerLogins.filter((l) => !l.revokedAt);
+  const vodOff = source.type === "XTREAM" && source.vodEnabled ? active.filter((l) => !l.vodEnabled).length : 0;
   const newest = ok === "login" ? [...source.playerLogins].reverse().find((l) => !l.revokedAt)?.id : undefined;
 
   return (
     <>
       <SourceHeader id={id} tab="players" messages={{ error, ok, fixes, ids }} />
+      {vodOff > 0 && (
+        <MessageBar
+          tone="info"
+          dismissible={false}
+          title={`${vodOff === active.length ? (vodOff === 1 ? "This player doesn't" : "These players don't") : `${vodOff} of ${active.length} players don't`} get films & series yet.`}
+        >
+          This playlist has them on; each player has its own switch.{" "}
+          <form action={setAllPlayersVod} style={{ display: "inline" }}>
+            <input type="hidden" name="sourceId" value={id} />
+            <input type="hidden" name="back" value="players" />
+            <SubmitButton pendingText="Saving…">Turn on for all players</SubmitButton>
+          </form>
+        </MessageBar>
+      )}
       <div className="card">
         <p className="muted" style={{ marginTop: 0, fontSize: "13px" }}>
           In TiviMate / IPTV Smarters choose <strong>Xtream Codes</strong>. Players get only the visible channels; streams play
@@ -81,6 +98,9 @@ export default async function SourcePlayers({
                       {l.username} · {l.lastUsedAt ? `last used ${timeAgo(l.lastUsedAt)}` : "not used yet"}
                       {l.lastUserAgent ? ` · ${appName(l.lastUserAgent) ?? l.lastUserAgent.slice(0, 40)}` : ""}
                     </span>
+                  )}
+                  {!l.revokedAt && source.type === "XTREAM" && source.vodEnabled && l.vodEnabled && (
+                    <span className="badge" title="This player gets the films and series you show">Films &amp; series</span>
                   )}
                   <span className="spacer" />
                 </>
@@ -114,7 +134,12 @@ export default async function SourcePlayers({
                       <span>
                         Films &amp; series on this player:{" "}
                         {l.vodEnabled ? <span className="badge">on</span> : <span className="muted">off</span>}
-                        {!source.vodEnabled && <span className="muted"> · the playlist has them off</span>}
+                        {!source.vodEnabled && (
+                          <span className="muted">
+                            {" "}· the playlist has them off, so this player gets none.{" "}
+                            <Link href={`/admin/sources/${id}#films`}>Turn on for the playlist</Link>
+                          </span>
+                        )}
                       </span>
                       <SubmitButton className="secondary" pendingText="Saving…">
                         {l.vodEnabled ? "Turn off for this player" : "Turn on for this player"}

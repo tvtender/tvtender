@@ -47,6 +47,8 @@ export async function createPlayerLogin(formData: FormData) {
       name,
       username: await generatePlayerUsername(userLabel(owner)),
       passwordEnc: encryptSecret(generatePlayerPassword()),
+      // A new player gets films & series when its playlist has them on, so nobody has to find the player's own switch.
+      vodEnabled: source.type === "XTREAM" && source.vodEnabled,
     },
   });
   await audit(admin.userId, "player_login.create", login.id, { sourceId, name });
