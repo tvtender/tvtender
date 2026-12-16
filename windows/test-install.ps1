@@ -36,6 +36,16 @@ try {
   Check "firewall rule for the home network only" { (Get-NetFirewallRule -Name TVTender-HTTP).Profile -eq "Private" }
   Check "Start menu shortcuts" { (Test-Path "$env:ProgramData\Microsoft\Windows\Start Menu\Programs\TV Tender.lnk") -and (Test-Path "$env:ProgramData\Microsoft\Windows\Start Menu\Programs\TV Tender logs.lnk") }
   Check "database secrets generated" { $c = Get-Content "$data\config.json" -Raw | ConvertFrom-Json; $c.postgresPassword.Length -ge 32 -and $c.appSecret.Length -ge 32 }
+  Check "data folder only for administrators and the service" {
+    $who = (Get-Acl $data).Access | ForEach-Object { $_.IdentityReference.Translate([Security.Principal.SecurityIdentifier]).Value } | Sort-Object -Unique
+    -not (Compare-Object $who @("S-1-5-18", "S-1-5-32-544"))
+  }
+  Check "config.json not readable by other accounts" {
+    -not ((Get-Acl "$data\config.json").Access | Where-Object { $_.IdentityReference.Value -match "Users|Everyone" })
+  }
+  $env:TVT_DATA = $data
+  & (Join-Path $app "node\node.exe") (Join-Path $app "launcher.mjs") --backup
+  Check "backup now: a dump and config.json in backups" { (Get-ChildItem "$data\backups" -Filter "tvtender-*.dump").Count -ge 1 -and (Test-Path "$data\backups\config.json") }
   Check "Postgres only on this PC" { -not (Get-NetTCPConnection -State Listen -LocalPort (Get-Content "$data\config.json" -Raw | ConvertFrom-Json).pgPort | Where-Object { $_.LocalAddress -notin "127.0.0.1", "::1" }) }
 
   Write-Host "`n== Same setup again (an update)"

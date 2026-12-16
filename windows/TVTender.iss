@@ -174,7 +174,8 @@ begin
     'The easiest is Tailscale (free, no router changes), or a Cloudflare Tunnel if you have a domain. ' +
     'The guide explains both:' + #13#10 +
     'https://github.com/tvtender/tvtender/blob/main/docs/setups.md' + #13#10#13#10 +
-    'Your channel lists and settings are kept in ' + DataDir() + ', also when you update TV Tender.');
+    'Your channel lists and settings are kept in ' + DataDir() + ', also when you update TV Tender, ' +
+    'with a backup every night (the last 7 nights are kept). Only administrators of this PC can open that folder.');
 end;
 
 function PrepareToInstall(var NeedsRestart: Boolean): String;
@@ -193,6 +194,12 @@ begin
   Port := GetPort('');
   WizardForm.StatusLabel.Caption := 'Starting TV Tender (the first start takes about a minute)...';
   WizardForm.ProgressGauge.Style := npbstMarquee;
+  { The data folder holds the database password, the key that encrypts provider passwords, and backups:
+    only administrators and the service (SYSTEM) may open it, not every account on this PC. }
+  PowerShell(
+    '$d = Join-Path $env:ProgramData ''TV Tender''; New-Item -ItemType Directory -Force $d | Out-Null; ' +
+    'icacls $d /setowner ''*S-1-5-32-544'' /T /C /Q | Out-Null; ' +
+    'icacls $d /inheritance:r /grant:r ''*S-1-5-18:(OI)(CI)F'' ''*S-1-5-32-544:(OI)(CI)F'' /T /C /Q | Out-Null');
   { Firewall: TVs on the home network (the Private profile) may reach the port; public Wi-Fi may not. }
   PowerShell(
     'Get-NetFirewallRule -Name TVTender-HTTP -ErrorAction SilentlyContinue | Remove-NetFirewallRule; ' +

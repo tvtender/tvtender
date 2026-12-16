@@ -9,7 +9,7 @@
 import { spawn, spawnSync } from "node:child_process";
 import { randomBytes } from "node:crypto";
 import { createSocket } from "node:dgram";
-import { existsSync, mkdirSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { copyFileSync, existsSync, mkdirSync, readdirSync, readFileSync, renameSync, rmSync, statSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 
@@ -48,6 +48,48 @@ if (!existsSync(CONFIG)) {
 const cfg = JSON.parse(readFileSync(CONFIG, "utf8"));
 const DATABASE_URL = `postgresql://tvtender:${cfg.postgresPassword}@127.0.0.1:${cfg.pgPort}/tvtender?schema=public`;
 const pgEnv = { ...process.env, PGPASSWORD: cfg.postgresPassword };
+
+// --- Backups: one dump a night in DATA\backups, the newest KEEP kept, like install/backup.sh ---
+// Guide programmes and feed channel lists are skipped: the next guide refresh rebuilds them.
+// Provider passwords in a dump are encrypted with appSecret, so config.json is copied next to the dumps:
+// a dump can't be used without it. The data folder is for administrators only (the installer sets that).
+const BACKUPS = join(DATA, "backups");
+const KEEP = 7;
+const BACKUP_AT = { hour: 3, minute: 15 }; // local time
+const dumps = () => (existsSync(BACKUPS) ? readdirSync(BACKUPS).filter((n) => /^tvtender-\d{8}-\d{6}\.dump$/.test(n)).sort() : []);
+const stampOf = (d) => [d.getFullYear(), d.getMonth() + 1, d.getDate()].map((n) => String(n).padStart(2, "0")).join("") +
+  "-" + [d.getHours(), d.getMinutes(), d.getSeconds()].map((n) => String(n).padStart(2, "0")).join("");
+
+function backup() {
+  mkdirSync(BACKUPS, { recursive: true });
+  // A dump cut short (the PC shut down mid-way) leaves a .tmp behind.
+  for (const n of readdirSync(BACKUPS)) if (n.endsWith(".dump.tmp")) rmSync(join(BACKUPS, n), { force: true });
+  const file = join(BACKUPS, `tvtender-${stampOf(new Date())}.dump`);
+  return new Promise((resolve) => {
+    const p = spawn(bin("pg_dump"), ["-h", "127.0.0.1", "-p", String(cfg.pgPort), "-U", "tvtender", "-d", "tvtender", "-Fc",
+      '--exclude-table-data="Program"', '--exclude-table-data="EpgChannel"', "-f", file + ".tmp"], { env: pgEnv, windowsHide: true, stdio: ["ignore", "ignore", "pipe"] });
+    let err = "";
+    p.stderr.on("data", (b) => (err += b));
+    p.on("error", (e) => (err += String(e)));
+    p.on("close", (code) => {
+      const size = existsSync(file + ".tmp") ? statSync(file + ".tmp").size : 0;
+      if (code !== 0 || size === 0) {
+        rmSync(file + ".tmp", { force: true });
+        log(`backup FAILED (${code}): ${err.trim()}`);
+        return resolve(false);
+      }
+      renameSync(file + ".tmp", file);
+      copyFileSync(CONFIG, join(BACKUPS, "config.json"));
+      const all = dumps();
+      for (const old of all.slice(0, Math.max(0, all.length - KEEP))) rmSync(join(BACKUPS, old), { force: true });
+      log(`backup OK: ${file} (${(size / 1048576).toFixed(1)} MB), keeping the newest ${KEEP}`);
+      resolve(true);
+    });
+  });
+}
+
+// `node launcher.mjs --backup`: one backup now (Postgres must be running, that is the service), then exit.
+if (process.argv.includes("--backup")) process.exit((await backup()) ? 0 : 1);
 
 // --- Postgres ---
 // The app's SQL writes now() into timestamp-without-time-zone columns and compares them with UTC
@@ -144,6 +186,24 @@ const startApp = () => {
   });
 };
 startApp();
+
+// Nightly backup. Checked every 15 minutes rather than timed for 03:15, so a PC that was asleep or off at
+// that time backs up soon after it wakes: a backup is due when the newest one is older than the last 03:15.
+function backupDue(now = new Date()) {
+  const last = new Date(now);
+  last.setHours(BACKUP_AT.hour, BACKUP_AT.minute, 0, 0);
+  if (last > now) last.setDate(last.getDate() - 1);
+  const newest = dumps().at(-1);
+  return !newest || newest.slice(9, 24) < stampOf(last);
+}
+let backingUp = false;
+const checkBackup = async () => {
+  if (backingUp || stopping || !backupDue()) return;
+  backingUp = true;
+  try { await backup(); } finally { backingUp = false; }
+};
+setTimeout(checkBackup, 5 * 60_000); // a first one soon after install or a long time off
+setInterval(checkBackup, 15 * 60_000);
 
 const stop = (sig) => {
   if (stopping) return;
