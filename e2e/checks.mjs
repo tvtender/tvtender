@@ -570,7 +570,7 @@ export async function runChecks({ base: B, provider: PROV, shotsDir: SHOTS, chan
     }, `player films not ${on ? "on" : "off"}`);
   };
 
-  await step("Films & series are off by default: the playlist says so, and a TV gets no films, series or plays", async () => {
+  await step("Movies & series are off by default: the playlist says so, and a TV gets no movies, series or plays", async () => {
     await page.goto(`${B}/admin/sources/${alice}`);
     expect((await page.locator("h2#films + div.card").innerText()).includes("Off"), "playlist card doesn't say Off");
     expect((await tvJson("get_vod_categories")).length === 0, "film categories while off");
@@ -579,7 +579,7 @@ export async function runChecks({ base: B, provider: PROV, shotsDir: SHOTS, chan
     await shot("vod-off");
     return "off, nothing offered";
   });
-  await step("Turn films & series on for the playlist and for the TV: still nothing shown, new categories start hidden", async () => {
+  await step("Turn movies & series on for the playlist and for the TV: still nothing shown, new categories start hidden", async () => {
     await playlistVod(true);
     await livingVod(true);
     expect((await tvJson("get_vod_categories")).length === 0, "a hidden category was offered");
@@ -604,18 +604,18 @@ export async function runChecks({ base: B, provider: PROV, shotsDir: SHOTS, chan
     await page.goto(`${B}/admin/sources/${alice}/vod?kind=films`);
     expect((await text()).includes("2 of 15 shown"), "count isn't 2 of 15");
     // Films & series is the playlist's tab, and the film picker is the one under it.
-    expect((await page.locator('nav[aria-label="Playlist"] a.active').innerText()).includes("Films & series"), "Films & series tab not marked");
+    expect((await page.locator('nav[aria-label="Playlist"] a.active').innerText()).includes("Movies & series"), "Movies & series tab not marked");
     expect(!(await page.locator('nav[aria-label="Playlist"] a.active').innerText()).includes("Overview"), "Overview still marked");
     await shot("vod-picker");
-    return "2 of 15 films, 1 of 3 series shown";
+    return "2 of 15 movies, 1 of 3 series shown";
   });
   await step("Picker search: show matching, then hide matching (one kind at a time)", async () => {
     await page.goto(`${B}/admin/sources/${alice}/vod?kind=films&q=${encodeURIComponent("UK| MOVIES")}`);
     await page.locator('button:has-text("Show matching")').click();
-    await until(async () => (await text()).includes("1 film category shown."), "bulk show notice missing");
+    await until(async () => (await text()).includes("1 movie category shown."), "bulk show notice missing");
     await page.goto(`${B}/admin/sources/${alice}/vod?kind=films&q=${encodeURIComponent("UK| MOVIES")}`);
     await page.locator('button:has-text("Hide matching")').click();
-    await until(async () => (await text()).includes("1 film category hidden."), "bulk hide notice missing");
+    await until(async () => (await text()).includes("1 movie category hidden."), "bulk hide notice missing");
     expect((await tvJson("get_vod_categories")).length === 2, "bulk hide changed other categories");
     return "show and hide matching work";
   });
@@ -655,7 +655,7 @@ export async function runChecks({ base: B, provider: PROV, shotsDir: SHOTS, chan
   await step("More than ten shown: one request for the whole list, filtered to the shown categories", async () => {
     await page.goto(`${B}/admin/sources/${alice}/vod?kind=films&q=${encodeURIComponent("US| MOVIES EXTRA")}`);
     await page.locator('button:has-text("Show matching")').click();
-    await until(async () => (await text()).includes("10 film categories shown."), "bulk show of ten notice missing");
+    await until(async () => (await text()).includes("10 movie categories shown."), "bulk show of ten notice missing");
     try {
       await providerLists(true);
       const body = await tvJson("get_vod_streams");
@@ -666,13 +666,13 @@ export async function runChecks({ base: B, provider: PROV, shotsDir: SHOTS, chan
     } finally {
       await page.goto(`${B}/admin/sources/${alice}/vod?kind=films&q=${encodeURIComponent("US| MOVIES EXTRA")}`);
       await page.locator('button:has-text("Hide matching")').click();
-      await until(async () => (await text()).includes("10 film categories hidden."), "bulk hide of ten notice missing");
+      await until(async () => (await text()).includes("10 movie categories hidden."), "bulk hide of ten notice missing");
     }
   });
   await linuxStep("A list that breaks off mid-way fails for the TV, and no temporary file or open file is left behind", async () => {
     await page.goto(`${B}/admin/sources/${alice}/vod?kind=films&q=${encodeURIComponent("US| MOVIES BROKEN")}`);
     await page.locator('button:has-text("Show matching")').click();
-    await until(async () => (await text()).includes("1 film category shown."), "bulk show notice missing");
+    await until(async () => (await text()).includes("1 movie category shown."), "bulk show notice missing");
     // Temporary directories are named vod-*, and earlier checks may leave one behind (a response they never read to
     // the end). So only directories that appear during this request count, and each one is described on failure.
     const vodDirs = () => fs.readdirSync(os.tmpdir()).filter((n) => n.startsWith("vod-"));
@@ -709,7 +709,7 @@ export async function runChecks({ base: B, provider: PROV, shotsDir: SHOTS, chan
     } finally {
       await page.goto(`${B}/admin/sources/${alice}/vod?kind=films&q=${encodeURIComponent("US| MOVIES BROKEN")}`);
       await page.locator('button:has-text("Hide matching")').click();
-      await until(async () => (await text()).includes("1 film category hidden."), "bulk hide notice missing");
+      await until(async () => (await text()).includes("1 movie category hidden."), "bulk hide notice missing");
     }
   });
   await step("Episodes play after a restart without opening their series again; a hidden series still answers 404", async () => {
@@ -739,8 +739,8 @@ export async function runChecks({ base: B, provider: PROV, shotsDir: SHOTS, chan
     // is recorded, so nothing after this wait can replace it.
     await until(async () => {
       await page.goto(`${B}/admin/sources/${alice}`);
-      return (await page.locator("main").innerText()).includes("Film: Action Film");
-    }, "play not recorded as Film: Action Film", 15_000);
+      return (await page.locator("main").innerText()).includes("Movie: Action Film");
+    }, "play not recorded as Movie: Action Film", 15_000);
     expect((await tvPlay(`/movie/${u}/${p}/5002.mkv`)).status() === 404, "hidden film played");
     const ep = await tvPlay(`/series/${u}/${p}/9001.mkv`);
     expect(ep.status() === 302 && (ep.headers()["location"] ?? "").startsWith(`${PROV}/series/alice/pw1/9001.mkv`), `shown episode -> ${ep.status()}`);
@@ -946,15 +946,15 @@ export async function runChecks({ base: B, provider: PROV, shotsDir: SHOTS, chan
       await until(async () => {
         await page.goto(`${B}/admin/sources/${alice}/players`);
         row = (await kitchen().innerText()).replace(/\s+/g, " ");
-        return (await kitchen().locator(".badge", { hasText: "Films & series" }).count()) === 1;
-      }, "a new player didn't get films & series").catch((err) => { throw new Error(`${err.message}: ${row}`); });
+        return (await kitchen().locator(".badge", { hasText: "Movies & series" }).count()) === 1;
+      }, "a new player didn't get movies & series").catch((err) => { throw new Error(`${err.message}: ${row}`); });
       await kitchen().locator('button[aria-label^="Login and details for Kitchen"]').click();
       // Off for Kitchen: the Players tab and the Overview say a player is missing them, and one button fixes it.
       await kitchen().locator('button:has-text("Turn off for this player")').click();
       await until(async () => {
         await page.goto(`${B}/admin/sources/${alice}/players`);
-        return (await text()).includes("Kitchen doesn't get films & series yet.");
-      }, "the Players tab doesn't say a player is missing films & series");
+        return (await text()).includes("Kitchen doesn't get movies & series yet.");
+      }, "the Players tab doesn't say a player is missing movies & series");
       await shot("vod-players-missing");
       await page.goto(`${B}/admin/sources/${alice}`);
       expect((await steps.innerText()).includes("1 of 2 players on"), "the Overview doesn't count the player that's off");

@@ -33,7 +33,7 @@ const ERRORS: Record<string, string> = {
   unassigned: "Give this playlist to someone first: players belong to a person.",
   hasPlayers: "Players use this playlist, so it can't change owner. Move them to another of the owner's playlists, or revoke them, first.",
   owner: "That person doesn't exist any more.",
-  vodtype: "Films and series are only available on Xtream Codes playlists.",
+  vodtype: "Movies and series are only available on Xtream Codes playlists.",
 };
 const NOTICES: Record<string, string> = {
   renamed: "Playlist renamed.",
@@ -51,9 +51,9 @@ const NOTICES: Record<string, string> = {
   epg: "Guide feed added. Click the refresh button (↻) next to the guide count to load it.",
   epgedit: "Feed saved. A new time shift is applied at the next guide refresh (within a few minutes).",
   guide: "Guide refresh started. It takes a few minutes; see progress under EPG.",
-  vodOn: "Films & series are on for this playlist. Next: show the categories you want, then turn them on for the players (steps 2 and 3 below).",
-  vodAll: "Films & series are on for every player on this playlist.",
-  vodOff: "Films & series are off for this playlist. No player sees them now.",
+  vodOn: "Movies & series are on for this playlist. Next: show the categories you want, then turn them on for the players (steps 2 and 3 below).",
+  vodAll: "Movies & series are on for every player on this playlist.",
+  vodOff: "Movies & series are off for this playlist. No player sees them now.",
 };
 
 export type HeaderMessages = { error?: string; ok?: string; fixes?: string; ids?: string };
@@ -92,7 +92,7 @@ export async function SourceHeader({ id, tab, messages = {} }: { id: string; tab
     { key: "players", label: "Players", href: `/admin/sources/${id}/players`, n: String(source._count.playerLogins) },
     { key: "categories", label: "Categories", href: `/admin/sources/${id}/categories`, n: `${visibleCategories}/${source._count.categories}` },
     // Xtream playlists only: the films and series picker lives under this tab.
-    ...(source.type === "XTREAM" ? [{ key: "films" as const, label: "Films & series", href: `/admin/sources/${id}/vod` }] : []),
+    ...(source.type === "XTREAM" ? [{ key: "films" as const, label: "Movies & series", href: `/admin/sources/${id}/vod` }] : []),
     { key: "guide", label: "Guide", href: `/admin/sources/${id}/guide`, n: guidePct },
     { key: "logos", label: "Logos", href: `/admin/sources/${id}/logos` },
     { key: "settings", label: "Settings", href: `/admin/sources/${id}/settings` },

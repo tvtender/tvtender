@@ -37,7 +37,7 @@ export async function syncVodCategories(sourceId: string, source: SourceWithUrls
     try {
       ({ result: cats } = await getCategories(source, CATEGORY_ACTION[kind], { recordHealth: false }));
     } catch (err) {
-      const label = kind === "FILM" ? "film" : "series";
+      const label = kind === "FILM" ? "movie" : "series";
       result.problems.push(`${label} categories not updated (${safeProviderError(err, source)})`);
       continue;
     }
@@ -308,7 +308,7 @@ function filmRow(filmId: string, data: Record<string, unknown>): StoredFilm {
   return {
     filmId,
     category: String(movie.category_id ?? ""),
-    label: `Film: ${String(movie.name ?? info.name ?? "film")}`.slice(0, 200),
+    label: `Movie: ${String(movie.name ?? info.name ?? "movie")}`.slice(0, 200),
   };
 }
 
