@@ -1,0 +1,64 @@
+# Tests the Windows installer the way a new user meets it, on a PC without TV Tender (CI's Windows runner):
+# a fresh install (service running, health, setup code, firewall rule, shortcuts), the same setup run again
+# as an update (data kept, same setup code), then uninstalling (service and firewall rule gone, data kept,
+# as a silent uninstall never asks to delete it).
+# Run as administrator:  pwsh -File windows\test-install.ps1 -Setup X:\dev.temp\tvt-build\TVTender-0.9.0-setup.exe
+param([Parameter(Mandatory)][string]$Setup)
+$ErrorActionPreference = "Stop"
+$data = Join-Path $env:ProgramData "TV Tender"
+$app = Join-Path $env:ProgramFiles "TV Tender"
+$logs = $env:RUNNER_TEMP ?? $env:TEMP
+if (Get-Service TVTender -ErrorAction SilentlyContinue) { throw "TV Tender is already installed here: run this on a clean PC" }
+
+function Check($what, [scriptblock]$ok) {
+  if (& $ok) { Write-Host "ok   $what" } else { throw "FAIL $what" }
+}
+function Install($log) {
+  $p = Start-Process -FilePath $Setup -ArgumentList "/VERYSILENT", "/SUPPRESSMSGBOXES", "/NORESTART", "/LOG=$log" -Wait -PassThru
+  if ($p.ExitCode) { throw "setup exited $($p.ExitCode)" }
+}
+function Healthy {
+  try { (Invoke-RestMethod "http://127.0.0.1:3100/api/health" -TimeoutSec 5).ok -eq $true } catch { $false }
+}
+function CodeOf { if (Test-Path "$data\setup-code.txt") { ((Get-Content "$data\setup-code.txt") | Where-Object { $_.Trim() })[-1].Trim() } }
+
+try {
+  Write-Host "`n== Fresh install"
+  $t = Get-Date
+  Install (Join-Path $logs "setup-1.log")
+  Write-Host ("installed and started in {0:n0} s" -f ((Get-Date) - $t).TotalSeconds)
+  Check "service runs and starts with Windows" { $s = Get-CimInstance Win32_Service -Filter "Name='TVTender'"; $s.State -eq "Running" -and $s.StartMode -eq "Auto" }
+  Check "service runs from Program Files" { (Get-CimInstance Win32_Service -Filter "Name='TVTender'").PathName -like "*$app\TVTender.exe*" }
+  Check "health answers" { Healthy }
+  $code = CodeOf
+  Check "setup code written ($code)" { $code -match '^[A-Z0-9]{4}-[A-Z0-9]{4}$' }
+  Check "setup page opens" { (Invoke-WebRequest -UseBasicParsing "http://127.0.0.1:3100/setup").StatusCode -eq 200 }
+  Check "firewall rule for the home network only" { (Get-NetFirewallRule -Name TVTender-HTTP).Profile -eq "Private" }
+  Check "Start menu shortcuts" { (Test-Path "$env:ProgramData\Microsoft\Windows\Start Menu\Programs\TV Tender.lnk") -and (Test-Path "$env:ProgramData\Microsoft\Windows\Start Menu\Programs\TV Tender logs.lnk") }
+  Check "database secrets generated" { $c = Get-Content "$data\config.json" -Raw | ConvertFrom-Json; $c.postgresPassword.Length -ge 32 -and $c.appSecret.Length -ge 32 }
+  Check "Postgres only on this PC" { -not (Get-NetTCPConnection -State Listen -LocalPort (Get-Content "$data\config.json" -Raw | ConvertFrom-Json).pgPort | Where-Object { $_.LocalAddress -notin "127.0.0.1", "::1" }) }
+
+  Write-Host "`n== Same setup again (an update)"
+  Install (Join-Path $logs "setup-2.log")
+  Check "health answers after the update" { Healthy }
+  Check "data kept: same setup code" { (CodeOf) -eq $code }
+  Check "one service" { @(Get-Service TVTender).Count -eq 1 }
+
+  Write-Host "`n== Uninstall"
+  $p = Start-Process -FilePath (Join-Path $app "unins000.exe") -ArgumentList "/VERYSILENT", "/SUPPRESSMSGBOXES", "/NORESTART" -Wait -PassThru
+  if ($p.ExitCode) { throw "uninstall exited $($p.ExitCode)" }
+  Start-Sleep 3   # the uninstaller finishes removing its own files after it exits
+  Check "service removed" { -not (Get-Service TVTender -ErrorAction SilentlyContinue) }
+  Check "firewall rule removed" { -not (Get-NetFirewallRule -Name TVTender-HTTP -ErrorAction SilentlyContinue) }
+  Check "nothing answers on 3100" { -not (Healthy) }
+  Check "Postgres stopped" { -not (Get-Process postgres -ErrorAction SilentlyContinue | Where-Object { $_.Path -like "$app*" }) }
+  Check "data kept" { Test-Path "$data\pg\PG_VERSION" }
+  Write-Host "`nAll Windows install checks passed"
+} catch {
+  Write-Host "`n$_" -ForegroundColor Red
+  foreach ($f in Get-ChildItem "$data\logs" -File -ErrorAction SilentlyContinue) {
+    Write-Host "`n----- $($f.Name) (last 60 lines)"
+    Get-Content $f.FullName -Tail 60 | Write-Host
+  }
+  exit 1
+}
