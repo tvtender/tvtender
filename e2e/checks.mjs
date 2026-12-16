@@ -720,6 +720,12 @@ export async function runChecks({ base: B, provider: PROV, shotsDir: SHOTS, chan
     const shown = await tvPlay(`/series/${living.username}/${living.password}/9001.mkv`);
     expect(shown.status() === 302 && (shown.headers()["location"] ?? "").startsWith(`${PROV}/series/alice/pw1/9001.mkv`), `shown episode after restart -> ${shown.status()}`);
     expect((await tvPlay(`/series/${living.username}/${living.password}/9101.mkv`)).status() === 404, "hidden series episode played");
+    // The episode's start is written in the background, slowly on a just-restarted app. Wait for it to land, or it
+    // can land after the film start in the next step and replace it there.
+    await until(async () => {
+      await page.goto(`${B}/admin/sources/${alice}`);
+      return (await page.locator("main").innerText()).includes("Series: Show One");
+    }, "episode start not recorded", 15_000);
     return "shown episode 302 after the restart; hidden episode 404";
   });
 
