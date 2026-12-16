@@ -38,6 +38,17 @@ export async function setPlayerVod(formData: FormData) {
   revalidatePath(`/admin/sources/${sourceId}`);
 }
 
+/** Turns films & series on for every working player on the playlist (the Overview card and the Players tab). */
+export async function setAllPlayersVod(formData: FormData) {
+  const admin = await requireAdmin();
+  const sourceId = str(formData, "sourceId");
+  const res = await db.playerLogin.updateMany({ where: { sourceId, revokedAt: null, vodEnabled: false }, data: { vodEnabled: true } });
+  await audit(admin.userId, "player_login.vodEnabled", sourceId, { on: true, all: true, count: res.count });
+  revalidatePath(`/admin/sources/${sourceId}/players`);
+  revalidatePath(`/admin/sources/${sourceId}`);
+  redirect(str(formData, "back") === "players" ? `/admin/sources/${sourceId}/players?ok=vodAll` : `/admin/sources/${sourceId}?ok=vodAll#films`);
+}
+
 /** One film or series category shown or hidden, from the picker. */
 export async function toggleVodCategory(formData: FormData) {
   await requireAdmin();

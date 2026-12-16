@@ -247,6 +247,7 @@ svg.tone-success, svg.tone-warning, svg.tone-error, svg.tone-info, svg.tone-neut
 .msgbar-icon { flex: none; margin-top: 2px; }
 .msgbar-body { flex: 1; min-width: 0; display: flex; flex-wrap: wrap; column-gap: 6px; }
 .msgbar-body > span { color: var(--text); }
+.msgbar-action { flex: none; margin: -5px 0; }
 .msgbar-meta { flex: none; color: var(--muted); font-size: 12px; padding-right: 4px; }
 .msgbar .icon-btn { width: 24px; height: 24px; min-height: 24px; margin: -2px 0; }
 .msgbar.success { background: #052505; border-color: #107c10; }
@@ -326,6 +327,18 @@ form.presets { margin-top: 8px; }
 /* Getting-started checklist */
 .checklist { list-style: none; padding: 0; margin: 0; display: grid; gap: 6px; }
 .checklist li { display: flex; align-items: center; gap: 8px; }
+
+/* Films & series: the three steps on a playlist's Overview */
+.vod-steps { list-style: none; padding: 0; margin: 0; display: grid; }
+.vod-steps li { display: flex; align-items: center; gap: 10px; padding: 10px 0; border-top: 1px solid var(--border); flex-wrap: wrap; }
+.vod-steps li:first-child { border-top: 0; padding-top: 0; }
+.vod-steps li:last-child { padding-bottom: 0; }
+.vod-steps li > svg { flex: none; color: var(--muted); }
+.vod-steps li.now > svg { color: var(--accent); }
+.vod-steps li.done > svg { color: var(--ok); }
+.vod-step-text { flex: 1 1 220px; display: flex; flex-wrap: wrap; align-items: center; gap: 4px 10px; font-size: 14px; }
+.vod-step-text .muted { font-size: 13px; }
+.vod-steps li.todo .vod-step-text strong { color: var(--muted); font-weight: 600; }
 
 /* Category picker */
 .group-grid { display: grid; gap: 6px; grid-template-columns: repeat(auto-fill, minmax(160px, 1fr)); }

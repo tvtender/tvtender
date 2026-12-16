@@ -51,7 +51,8 @@ const NOTICES: Record<string, string> = {
   epg: "Guide feed added. Click the refresh button (↻) next to the guide count to load it.",
   epgedit: "Feed saved. A new time shift is applied at the next guide refresh (within a few minutes).",
   guide: "Guide refresh started. It takes a few minutes; see progress under EPG.",
-  vodOn: "Films & series are on for this playlist. Each player needs its own switch on too, and only the categories you show are offered.",
+  vodOn: "Films & series are on for this playlist. Next: show the categories you want, then turn them on for the players (steps 2 and 3 below).",
+  vodAll: "Films & series are on for every player on this playlist.",
   vodOff: "Films & series are off for this playlist. No player sees them now.",
 };
 
