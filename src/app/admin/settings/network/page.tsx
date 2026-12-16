@@ -216,7 +216,7 @@ async function CheckAndSwitch({ status, setup, domain, port }: { status: NetStat
   if (setup.endsWith("/https") && domain !== "localhost") {
     const d = await lookupDomain(domain);
     if (!d.ips.length) checks.push({ tone: "warning", text: <>{domain} doesn&apos;t point anywhere yet.{setup === "vps/https" && status.lan ? <> Add an A record: {domain} → <code>{status.lan}</code></> : ""}</> });
-    else if (d.cloudflare) checks.push({ tone: "error", text: <>{domain} points to Cloudflare (orange cloud). Built-in HTTPS needs the record set to &quot;DNS only&quot; (grey cloud).</> });
+    else if (d.cloudflare) checks.push({ tone: "error", text: <>{domain} points to Cloudflare (orange cloud). Built-in HTTPS needs the record set to &quot;DNS only&quot; (gray cloud).</> });
     else if (setup === "vps/https" && status.lan && !d.ips.includes(status.lan)) checks.push({ tone: "warning", text: <>{domain} points to {d.ips.join(", ")}, but this server is {status.lan}. Change its A record (some clouds don&apos;t show the public address on the server: if you&apos;re sure, carry on).</> });
     else checks.push({ tone: "success", text: `${domain} points to ${setup === "vps/https" ? "this server" : d.ips.join(", ")}` });
   }

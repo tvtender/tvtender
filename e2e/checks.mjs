@@ -1193,7 +1193,7 @@ export async function runChecks({ base: B, provider: PROV, shotsDir: SHOTS, chan
     expect(/Now: CNN Live/.test(t), `CNN lost its guide: ${t}`);
     return "CNN kept Now: CNN Live after the feed left it out";
   });
-  await step("A feed's times can be shifted: TVs get the programmes moved", async () => {
+  await step("A feed's times can be shifted: TVs get the programs moved", async () => {
     const q = `username=${living.username}&password=${living.password}`;
     const foxStart = async () => {
       const xml = await (await admin.request.get(`${B}/xmltv.php?${q}`)).text();
@@ -1369,7 +1369,7 @@ export async function runChecks({ base: B, provider: PROV, shotsDir: SHOTS, chan
     await shot("13-sports");
     return "NHL game on ESPN, Bills at Jets on the event slot, rerun-only game not found, unshown college game left out";
   });
-  await step("Sports settings: favourite team listed first, event guide from the schedule", async () => {
+  await step("Sports settings: favorite team listed first, event guide from the schedule", async () => {
     await page.locator("details#settings > summary").click();
     await page.locator("input[name=eventGuide]").check();
     await page.locator("details.team-league > summary", { hasText: "NHL" }).click();
@@ -1377,8 +1377,8 @@ export async function runChecks({ base: B, provider: PROV, shotsDir: SHOTS, chan
     await page.getByRole("button", { name: "Save" }).click();
     await page.waitForURL(/ok=saved/);
     const fav = (await page.locator("section", { has: page.locator("h2", { hasText: "Your teams" }) }).innerText()).replace(/\s+/g, " ");
-    expect(/Florida Panthers at New York Islanders/.test(fav) && /NHL/.test(fav), `favourite game not first: ${fav}`);
-    expect(/Event guide on · 1 favourite team/.test(await text()), "settings summary not updated");
+    expect(/Florida Panthers at New York Islanders/.test(fav) && /NHL/.test(fav), `favorite game not first: ${fav}`);
+    expect(/Event guide on · 1 favorite team/.test(await text()), "settings summary not updated");
     // The event slot's guide now carries the scheduled game: full names, real start, league and network.
     const q = `username=${living.username}&password=${living.password}`;
     const xml = await (await admin.request.get(`${B}/xmltv.php?${q}`)).text();
@@ -1863,7 +1863,7 @@ export async function runChecks({ base: B, provider: PROV, shotsDir: SHOTS, chan
     expect((await page.locator("nav.tabs").count()) === 0 && (await card("Mom").count()) === 1, "after delete");
     return "filtered, renamed, deleted (Mom kept)";
   });
-  await step("Moving a TV to another provider keeps its channel ids (favourites); other TVs keep theirs", async () => {
+  await step("Moving a TV to another provider keeps its channel ids (favorites); other TVs keep theirs", async () => {
     const carol = await addPlaylist({ type: "XTREAM", name: "Carol provider", urls: PROV, username: "carol", password: "pw3" });
     await waitForChannels(carol, 10);
     const streamsOf = async (who) =>
@@ -1893,8 +1893,8 @@ export async function runChecks({ base: B, provider: PROV, shotsDir: SHOTS, chan
       playerRow("Mom", "Living room").locator('select[name="sourceId"]').selectOption({ label: "Carol provider" }),
     ]);
     const msg = await notice();
-    expect(/Favourites on the TV carried over for 5 of 7 channels/.test(msg), msg);
-    await shot("05e-favourites-kept");
+    expect(/Favorites on the TV carried over for 5 of 7 channels/.test(msg), msg);
+    await shot("05e-favorites-kept");
     const after = await streamsOf(living);
     const ids = Object.fromEntries(after.map((s) => [s.name, s.stream_id]));
     expect(ids["US: CNN HD"] === 100 && ids["US: FOX Sports 1 HD"] === 104 && ids["US: NHL Network HD"] === 105, `kept ids: ${JSON.stringify(ids)}`);

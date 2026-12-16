@@ -67,7 +67,7 @@ export function FeedPreviewCard({ preview: p }: { preview: FeedPreview }) {
 
       {p.status === "done" && p.channels === 0 && (
         <MessageBar tone="warning" dismissible={false}>
-          The feed downloaded ({size(p.bytes)}) but has no channels with programmes ahead, so it would add nothing.
+          The feed downloaded ({size(p.bytes)}) but has no channels with programs ahead, so it would add nothing.
         </MessageBar>
       )}
 
