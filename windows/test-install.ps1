@@ -35,7 +35,8 @@ try {
   Check "setup page opens" { (Invoke-WebRequest -UseBasicParsing "http://127.0.0.1:3100/setup").StatusCode -eq 200 }
   Check "firewall rule for the home network only" { (Get-NetFirewallRule -Name TVTender-HTTP).Profile -eq "Private" }
   Check "Start menu shortcuts" { (Test-Path "$env:ProgramData\Microsoft\Windows\Start Menu\Programs\TV Tender.lnk") -and (Test-Path "$env:ProgramData\Microsoft\Windows\Start Menu\Programs\TV Tender logs.lnk") }
-  Check "database secrets generated" { $c = Get-Content "$data\config.json" -Raw | ConvertFrom-Json; $c.postgresPassword.Length -ge 32 -and $c.appSecret.Length -ge 32 }
+  $c = Get-Content "$data\config.json" -Raw | ConvertFrom-Json
+  Check "database secrets generated" { $c.postgresPassword.Length -ge 32 -and $c.appSecret.Length -ge 32 }
   Check "data folder only for administrators and the service" {
     $who = (Get-Acl $data).Access | ForEach-Object { $_.IdentityReference.Translate([Security.Principal.SecurityIdentifier]).Value } | Sort-Object -Unique
     -not (Compare-Object $who @("S-1-5-18", "S-1-5-32-544"))
@@ -51,7 +52,9 @@ try {
   Write-Host "`n== Same setup again (an update)"
   Install (Join-Path $logs "setup-2.log")
   Check "health answers after the update" { Healthy }
-  Check "data kept: same setup code" { (CodeOf) -eq $code }
+  Check "data kept: same secrets" { (Get-Content "$data\config.json" -Raw | ConvertFrom-Json).appSecret -eq $c.appSecret }
+  # Until the first admin exists, every start makes a new setup code (the old one stops working).
+  Check "a current setup code after the update" { (CodeOf) -match '^[A-Z0-9]{4}-[A-Z0-9]{4}$' }
   Check "one service" { @(Get-Service TVTender).Count -eq 1 }
 
   Write-Host "`n== Uninstall"
