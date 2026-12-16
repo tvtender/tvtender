@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { Circle, CircleArrowUp, CircleCheck } from "lucide-react";
+import { Circle, CircleArrowUp, CircleCheck, Download } from "lucide-react";
 import { readStatus, setupLabel } from "@/lib/network";
 import { AlertRules } from "@/components/AlertRules";
 import { MessageBar } from "@/components/MessageBar";
@@ -14,7 +14,7 @@ import { playerHttpUrl } from "@/lib/player";
 import { timeAgo } from "@/lib/status";
 import { appVersion } from "@/lib/version";
 import { createGroup, deleteGroup, renameGroup } from "../users/group-actions";
-import { UPDATE_COMMAND, updateState } from "@/lib/updates";
+import { isWindowsInstall, UPDATE_COMMAND, updateState, windowsSetupUrl } from "@/lib/updates";
 import { checkUpdatesNow, saveAutoCheck, saveGuideSettings } from "./actions";
 
 const NOTICES: Record<string, [string, "success" | "info"]> = {
@@ -208,6 +208,17 @@ export default async function SettingsPage({ searchParams }: { searchParams: Pro
 
       <h2 id="network">Network</h2>
       <div className="card">
+        {isWindowsInstall() ? (
+          // The Windows installer sets up the home network only; Settings → Network's helper is part of the Docker install.
+          <span>
+            <strong>This home network</strong>
+            {process.env.PUBLIC_URL && <> · TVs use {process.env.PUBLIC_URL}</>}
+            <span className="sub muted" style={{ display: "block", ...small }}>
+              For TVs in other homes, use Tailscale or a Cloudflare Tunnel:{" "}
+              <a href="https://github.com/tvtender/tvtender/blob/main/docs/windows.md#tvs-in-other-homes" target="_blank" rel="noreferrer">the guide</a>.
+            </span>
+          </span>
+        ) : (
         <div className="row-form" style={{ justifyContent: "space-between" }}>
           <span>
             {net?.setup ? <strong>{setupLabel(net.setup)}</strong> : <span className="muted">How TVs and you reach this server.</span>}
@@ -220,6 +231,7 @@ export default async function SettingsPage({ searchParams }: { searchParams: Pro
           </span>
           <Link href="/admin/settings/network" className="button-link secondary">{net ? "Change…" : "Details"}</Link>
         </div>
+        )}
       </div>
 
       <h2 id="updates">Updates</h2>
@@ -253,7 +265,19 @@ export default async function SettingsPage({ searchParams }: { searchParams: Pro
             The last check didn&apos;t work: {upd.error}.
           </p>
         )}
-        {upd.available && (
+        {upd.available && upd.latest && isWindowsInstall() ? (
+          <div className="update-command">
+            <span className="sub">
+              To update, download the new installer and run it on this PC. It keeps your settings and data, and TV Tender is
+              back in about a minute:
+            </span>
+            <div>
+              <a className="button-link" href={windowsSetupUrl(upd.latest)}>
+                <Download size={16} aria-hidden /> Download TV Tender {upd.latest} for Windows
+              </a>
+            </div>
+          </div>
+        ) : upd.available && (
           <label className="update-command">
             <span className="sub">To update, run the installer again in the server&apos;s TV Tender folder. It keeps your settings and data:</span>
             <input readOnly value={UPDATE_COMMAND} className="code-input" aria-label="Update command" />

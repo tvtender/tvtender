@@ -4,6 +4,10 @@ TV Tender runs on any Linux machine with Docker that stays on: a Raspberry Pi, a
 small VPS. Where that machine is, and where the TVs are, decides how the TVs reach it. Everything else
 (people, playlists, guide, alerts) works the same in every setup.
 
+> [!NOTE]
+> **On a Windows PC** (the Windows installer, no Docker), see [windows.md](windows.md#tvs-in-other-homes)
+> instead: Settings → Network and the setups below are part of the Linux install.
+
 > [!TIP]
 > **Video never goes through your server.** TVs get the channel list and guide from TV Tender, then stream
 > straight from the provider. So a home server on ordinary broadband can look after TVs in other homes:

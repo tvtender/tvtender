@@ -720,6 +720,12 @@ export async function runChecks({ base: B, provider: PROV, shotsDir: SHOTS, chan
     const shown = await tvPlay(`/series/${living.username}/${living.password}/9001.mkv`);
     expect(shown.status() === 302 && (shown.headers()["location"] ?? "").startsWith(`${PROV}/series/alice/pw1/9001.mkv`), `shown episode after restart -> ${shown.status()}`);
     expect((await tvPlay(`/series/${living.username}/${living.password}/9101.mkv`)).status() === 404, "hidden series episode played");
+    // The episode's start is written in the background, slowly on a just-restarted app. Wait for it to land, or it
+    // can land after the film start in the next step and replace it there.
+    await until(async () => {
+      await page.goto(`${B}/admin/sources/${alice}`);
+      return (await page.locator("main").innerText()).includes("Series: Show One");
+    }, "episode start not recorded", 15_000);
     return "shown episode 302 after the restart; hidden episode 404";
   });
 
@@ -1598,6 +1604,32 @@ export async function runChecks({ base: B, provider: PROV, shotsDir: SHOTS, chan
     await page.locator('form:has(input[name="autoCheck"])').getByRole("button", { name: "Save" }).click();
     await page.waitForURL(/ok=autoOff/);
     return "9.9.0 found and shown with the update command; Home note; monthly check saved on, then off";
+  });
+
+  await step("Windows install: Updates links to the new setup.exe; Network points to the outside-access guide", async () => {
+    // As windows/launcher.mjs starts it. Restarted back to a Docker install afterwards, whatever happens.
+    // A blank page during each restart: an open admin page prefetches links, which fail while the app is down.
+    await page.goto("about:blank");
+    await restartApp({ TVTENDER_INSTALL: "windows", PUBLIC_URL: "http://192.168.1.50:3100" });
+    try {
+      await page.goto(`${B}/admin/settings#updates`);
+      const link = page.getByRole("link", { name: "Download TV Tender 9.9.0 for Windows" });
+      expect((await link.getAttribute("href")) === "https://github.com/tvtender/tvtender/releases/download/v9.9.0/TVTender-9.9.0-setup.exe", `link: ${await link.getAttribute("href")}`);
+      expect((await page.locator('input[aria-label="Update command"]').count()) === 0, "the Docker update command is shown on Windows");
+      await page.locator("#updates").scrollIntoViewIfNeeded();
+      await shot("10e-settings-updates-windows");
+      const network = await page.locator("#network + .card").innerText();
+      expect(network.includes("TVs use http://192.168.1.50:3100") && network.includes("Tailscale"), `network card: ${network}`);
+      expect((await page.locator("#network + .card a", { hasText: "Change" }).count()) === 0, "the Docker network helper is offered on Windows");
+      await page.locator("#network").scrollIntoViewIfNeeded();
+      await shot("10f-settings-network-windows");
+    } finally {
+      await page.goto("about:blank");
+      await restartApp();
+      // A fresh load: the next check only changes the #hash, which wouldn't reload a Windows-mode page.
+      await page.goto(`${B}/admin`);
+    }
+    return "download link to v9.9.0 setup.exe, no Docker command; Network card shows the home address and the guide";
   });
 
   // ---------- Settings → Network (a stand-in applier: e2e/applier.mjs) ----------

@@ -1,0 +1,60 @@
+name: Windows
+
+# Builds TV Tender for Windows (windows/build.ps1: the app, portable Node, Postgres and the service
+# wrapper, packed by Inno Setup into TVTender-<version>-setup.exe), then tests that installer on a clean
+# Windows machine (windows/test-install.ps1: fresh install, update, uninstall).
+# Runs on pull requests that touch the Windows build or what it bundles, by hand, and from release.yml,
+# which attaches the tested setup.exe to the GitHub release.
+on:
+  workflow_dispatch:
+  workflow_call: # from release.yml; the version comes from package.json, which release.yml checks against the tag
+  pull_request:
+    paths: ["windows/**", "package.json", "package-lock.json", "prisma/**", "scripts/**", "next.config.*", ".github/workflows/windows.yml"]
+
+permissions:
+  contents: read
+
+jobs:
+  windows:
+    runs-on: windows-latest
+    timeout-minutes: 60
+    steps:
+      # Outside the checkout (build.ps1 copies every file in it) and without "..", which upload-artifact refuses.
+      - name: Build folder
+        shell: pwsh
+        run: '"OUT=$env:RUNNER_TEMP\tvt-build" >> $env:GITHUB_ENV'
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+          cache: npm
+      - name: Inno Setup
+        shell: pwsh
+        run: |
+          if (-not (Test-Path "${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe")) { choco install innosetup -y --no-progress }
+          if (-not (Test-Path "${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe")) { throw "Inno Setup 6 is missing" }
+      - name: Download cache (Node, Postgres, WinSW)
+        uses: actions/cache@v6
+        with:
+          path: ${{ env.OUT }}\dl
+          key: windows-dl-${{ hashFiles('windows/build.ps1') }}
+      - name: Build
+        shell: pwsh
+        run: ./windows/build.ps1 -Out $env:OUT
+      - name: Test the installer (install, update, uninstall)
+        shell: pwsh
+        run: ./windows/test-install.ps1 -Setup (Get-ChildItem "$env:OUT\TVTender-*-setup.exe").FullName
+      - name: Checksum
+        shell: pwsh
+        run: |
+          $f = Get-ChildItem "$env:OUT\TVTender-*-setup.exe"
+          "{0}  {1}" -f (Get-FileHash $f.FullName -Algorithm SHA256).Hash.ToLower(), $f.Name | Set-Content -Encoding ascii "$($f.FullName).sha256"
+          Get-Content "$($f.FullName).sha256"
+      - uses: actions/upload-artifact@v7
+        with:
+          name: windows-setup
+          path: |
+            ${{ env.OUT }}\TVTender-*-setup.exe
+            ${{ env.OUT }}\TVTender-*-setup.exe.sha256
+          if-no-files-found: error
+          retention-days: 14
