@@ -39,4 +39,4 @@ Some things TV Tender deliberately doesn't do. Pull requests that change these w
 - **No tracking or phoning home.** The only outside calls are to the providers and guide feeds you add, and
   the public logo, channel-data and sports-schedule sources it uses (all listed in the code under `src/lib`).
 
-By contributing you agree that your contribution is licensed under the project's licence (AGPL-3.0).
+By contributing you agree that your contribution is licensed under the project's license (AGPL-3.0).

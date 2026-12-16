@@ -36,10 +36,10 @@ Changes that break these won't be merged, however they're argued:
   of requests and checks each one again itself. To let admins change something on the host, add a narrow
   action there (with refusal tests in `test-applier.sh` and `install-test.yml`); never pass commands, file
   paths or free text through.
-- **Memory stays flat.** The app container runs with `mem_limit: 448m`. Provider catalogues can be huge
-  (100k+ channels, 180k+ films, 50 MB+ JSON or XMLTV). Stream big downloads to disk or through a streaming
+- **Memory stays flat.** The app container runs with `mem_limit: 448m`. Provider catalogs can be huge
+  (100k+ channels, 180k+ movies, 50 MB+ JSON or XMLTV). Stream big downloads to disk or through a streaming
   parser (`saxes`, `stream-json`); never `await res.json()` or read a whole feed into memory. Don't store a
-  whole film or series catalogue in the database. Measure peak RSS for anything that touches a big list.
+  whole movie or series catalog in the database. Measure peak RSS for anything that touches a big list.
 
 ## Commands
 
@@ -101,7 +101,7 @@ e2e suite is not in CI: run it locally before asking for review, and say in the 
   - `.card`, `.list-row`, `.statstrip`/`.stat`, `table.dense`, `.badge`
   - `MessageBar` for messages; `Status` for state icons and labels
   - `SubmitButton` for any form button (busy state; `formAction`/`shared` when a form has two buttons)
-- Colours carry meaning: blue (accent) = info, green = OK, orange = warning, red = error. Don't use them for
+- Colors carry meaning: blue (accent) = info, green = OK, orange = warning, red = error. Don't use them for
   decoration.
 - Phones matter. `table.dense` drops its header row under 760px, so a number-only cell needs a label that
   shows only on phones (see `.m-label` in `FeedPreview.tsx`). Run `E2E_PHONE=1 npm test` after layout changes.
@@ -117,7 +117,7 @@ e2e suite is not in CI: run it locally before asking for review, and say in the 
 
 ## Testing
 
-- Change what a page or endpoint does → add or extend a step in `e2e/checks.mjs`. Need provider behaviour
+- Change what a page or endpoint does → add or extend a step in `e2e/checks.mjs`. Need provider behavior
   that isn't there yet → add it to `e2e/provider.mjs`.
 - The suite has to end with `N/N passed` and "No page errors, console errors or 5xx/404 responses". Save its
   output to a file and read the exit code: piping to `tail` hides it.
