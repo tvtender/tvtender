@@ -17,7 +17,7 @@ What it covers (`checks.mjs`): sign-in, Home and its getting-started checklist, 
 plain M3U playlists (unassigned), a wrong provider password, categories, guide matches, logos, EPG, the
 playlist tester, People (add a person, give playlists from the pool, add players, switch a player's
 playlist, idle alerts, unassign rules), the TV-app endpoints (`player_api.php`, `get.php`, `xmltv.php`,
-`/live/...` redirect), alerts settings, How to, a person who signs in (their pages, no admin access,
+`/live/...` redirect), TV Tender apps (setup codes, the switch in Settings), alerts settings, How to, a person who signs in (their pages, no admin access,
 removing their login), deleting a person, sign-out.
 
 Options (environment variables):

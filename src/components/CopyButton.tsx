@@ -132,3 +132,14 @@ export function CopyCode({ label, value }: { label: string; value: string }) {
     </>
   );
 }
+
+/** A block of text to send someone (the TV Tender app setup message), with a copy button after it. */
+export function CopyBlock({ label, value }: { label: string; value: string }) {
+  const pre = useRef<HTMLPreElement>(null);
+  return (
+    <>
+      <pre ref={pre} aria-label={label}>{value}</pre>
+      <CopyButton label={label} value={value} target={pre} />
+    </>
+  );
+}

@@ -168,19 +168,19 @@ model SourceUrl {
 }
 
 model Category {
-  id         String   @id @default(cuid())
-  sourceId   String
-  source     Source   @relation(fields: [sourceId], references: [id], onDelete: Cascade)
-  extId      String
-  name       String
-  sortOrder  Int      @default(0)
-  hidden     Boolean  @default(false)
+  id               String   @id @default(cuid())
+  sourceId         String
+  source           Source   @relation(fields: [sourceId], references: [id], onDelete: Cascade)
+  extId            String
+  name             String
+  sortOrder        Int      @default(0)
+  hidden           Boolean  @default(false)
   /// "Don't import": channels in it are not stored at sync (always hidden too).
-  skipped    Boolean  @default(false)
+  skipped          Boolean  @default(false)
   /// Channels the provider listed in it at the last sync (stored or not).
-  providerChannels Int @default(0)
+  providerChannels Int      @default(0)
   /// Set on every sync; categories the provider dropped are deleted after a successful sync.
-  lastSeenAt DateTime @default(now())
+  lastSeenAt       DateTime @default(now())
 
   channels      Channel[]
   profileAllows ProfileCategoryAllow[]
@@ -386,42 +386,47 @@ model ProfileCategoryAllow {
 /// provider stream IDs and guide IDs pass through unchanged. Video never goes through this server:
 /// /live/... answers with a redirect to the provider.
 model PlayerLogin {
-  id            String          @id @default(cuid())
-  userId        String
-  user          User            @relation(fields: [userId], references: [id], onDelete: Cascade)
-  sourceId      String
-  source        Source          @relation(fields: [sourceId], references: [id], onDelete: Cascade)
+  id               String          @id @default(cuid())
+  userId           String
+  user             User            @relation(fields: [userId], references: [id], onDelete: Cascade)
+  sourceId         String
+  source           Source          @relation(fields: [sourceId], references: [id], onDelete: Cascade)
   /// Label, e.g. "Living room TiviMate".
-  name          String
-  username      String          @unique
+  name             String
+  username         String          @unique
   /// Encrypted (not hashed) so the owner/admin can view it again to set up another device.
-  passwordEnc   String
-  createdAt     DateTime        @default(now())
-  lastUsedAt    DateTime?
+  passwordEnc      String
+  createdAt        DateTime        @default(now())
+  lastUsedAt       DateTime?
   /// User-Agent of the app's own requests (login, channel list, guide), e.g. "TiviMate/5.1".
-  lastUserAgent String?
-  revokedAt     DateTime?
+  lastUserAgent    String?
+  revokedAt        DateTime?
   /// Activity (see src/lib/activity.ts). IP and country are the most recent only, never a history.
-  lastIp        String?
-  lastCountry   String?
+  lastIp           String?
+  lastCountry      String?
   /// User-Agent of stream requests; often the device's video player rather than the app.
-  lastPlayerUa  String?
-  lastPlayAt    DateTime?
-  lastChannel   String?
-  lastListAt    DateTime?
-  lastGuideAt   DateTime?
+  lastPlayerUa     String?
+  lastPlayAt       DateTime?
+  lastChannel      String?
+  lastListAt       DateTime?
+  lastGuideAt      DateTime?
   /// Raise an alert when this device hasn't connected for AlertSettings.idleDays. Off for spare devices.
-  idleAlerts    Boolean         @default(true)
+  idleAlerts       Boolean         @default(true)
   /// True: the TV gets only its own channel list (PlayerChannel) instead of the playlist's visible channels.
-  customList    Boolean         @default(false)
+  customList       Boolean         @default(false)
   /// Films & series for this player too. Needs the playlist's switch as well. Off by default.
-  vodEnabled    Boolean         @default(false)
-  events        PlayerEvent[]
-  channels      PlayerChannel[]
+  vodEnabled       Boolean         @default(false)
+  events           PlayerEvent[]
+  channels         PlayerChannel[]
   /// Channel ids this TV keeps from before a move to another playlist (see src/lib/tv-ids.ts).
-  tvIds         TvChannelId[]
+  tvIds            TvChannelId[]
   /// Ids waiting for the new playlist's channels to load after a move: [{ tvId, name, category, position? }].
-  pendingTvIds  Json?
+  pendingTvIds     Json?
+  /// TV Tender app setup code (Settings → TV Tender apps): SHA-256 to look it up, encrypted so the admin can see it
+  /// again. Works once and until appCodeExpiresAt; all three are cleared when it is used or cancelled.
+  appCodeHash      String?         @unique
+  appCodeEnc       String?
+  appCodeExpiresAt DateTime?
 
   @@index([userId])
   @@index([sourceId])
@@ -571,6 +576,14 @@ model GuideSettings {
   /// Every channel without a guide gets one made from its name (24/7 channels always do). Off by default.
   namedGuides Boolean  @default(false)
   updatedAt   DateTime @updatedAt
+}
+
+/// Settings → TV Tender apps (row id 1).
+model AppSettings {
+  id        Int      @id @default(1)
+  /// Setup codes for the TV Tender app, and this server answering the app's home-network search. Off until an admin turns it on.
+  tvApps    Boolean  @default(false)
+  updatedAt DateTime @updatedAt
 }
 
 /// First-run setup: the one-time code printed in the log when there's no user yet (row id 1).

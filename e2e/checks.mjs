@@ -1035,6 +1035,74 @@ export async function runChecks({ base: B, provider: PROV, shotsDir: SHOTS, chan
     return "info without category filed under 22 from the list; episode redirects";
   });
 
+  await step("TV Tender apps (Settings, off by default): a player's setup code works once for its login; cancel and off stop it", async () => {
+    const setup = (code) => admin.request.post(`${B}/api/tv/setup`, { data: { code } });
+    const health = async () => (await (await admin.request.get(`${B}/api/health`)).json());
+    const saveApps = async (on, ok) => {
+      await page.goto(`${B}/admin/settings#apps`);
+      const sw = page.locator('input[name="tvApps"]');
+      if (on) await sw.check(); else await sw.uncheck();
+      await page.locator('form:has(input[name="tvApps"])').getByRole("button", { name: "Save" }).click();
+      await page.waitForURL(new RegExp(`ok=${ok}`));
+    };
+    const openLiving = async () => {
+      await page.goto(`${B}/admin/users`);
+      const row = playerRow("Mom", "Living room");
+      if (!(await row.locator(".row-detail").isVisible())) await row.locator('button[aria-label^="Login and details"]').click();
+      return row;
+    };
+    const createCode = async () => {
+      const row = await openLiving();
+      await Promise.all([page.waitForURL(/ok=appCode&/), row.getByRole("button", { name: "Create setup code" }).click()]);
+      const box = playerRow("Mom", "Living room").locator(".app-setup");
+      await box.locator(".big").waitFor();
+      return { code: (await box.locator(".big").innerText()).trim(), message: await box.locator("pre").innerText() };
+    };
+
+    // Off: nothing on People, the endpoint refuses, health doesn't say what it is.
+    expect(!(await health()).app, "health names the app while TV Tender apps are off");
+    expect((await setup("AAAA-AAAA")).status() === 404, "setup endpoint answers while off");
+    await page.goto(`${B}/admin/settings#apps`);
+    expect(!(await page.locator('input[name="tvApps"]').isChecked()), "TV Tender apps on by default");
+    let row = await openLiving();
+    expect((await row.locator(".app-setup").count()) === 0, "setup box shown while off");
+
+    await saveApps(true, "appsOn");
+    await page.locator("#apps").scrollIntoViewIfNeeded();
+    await shot("10e-settings-apps");
+    const h = await health();
+    expect(h.app === "tvtender" && h.version, `health: ${JSON.stringify(h)}`);
+
+    let { code, message } = await createCode();
+    expect(/^[0-9A-HJKMNP-TV-Z]{4}-[0-9A-HJKMNP-TV-Z]{4}$/.test(code), `code looks wrong: ${code}`);
+    expect(message.includes(`Setup code: ${code}`) && /Server address: \S+/.test(message), `message: ${message}`);
+    await playerRow("Mom", "Living room").locator(".app-setup").scrollIntoViewIfNeeded();
+    await shot("05c-people-setup-code");
+
+    expect((await setup(code.replace(/.$/, (c) => (c === "2" ? "3" : "2")))).status() === 400, "a wrong code worked");
+    // Typed sloppily: lower case, no dash, spaces.
+    const res = await setup(` ${code.toLowerCase().replace("-", "")} `);
+    expect(res.status() === 200, `setup ${res.status()}`);
+    const got = await res.json();
+    expect(got.username === living.username && got.password === living.password && got.name === "Living room" && got.server, `setup gave ${got.username} / ${got.name}`);
+    expect((await setup(code)).status() === 400, "a used code worked again");
+    await openLiving();
+    expect((await playerRow("Mom", "Living room").getByRole("button", { name: "Create setup code" }).count()) === 1, "used code still shown");
+
+    // Cancel.
+    ({ code } = await createCode());
+    await Promise.all([page.waitForURL(/ok=appCodeCancelled/), playerRow("Mom", "Living room").getByRole("button", { name: "Cancel code" }).click()]);
+    expect((await setup(code)).status() === 400, "a cancelled code worked");
+
+    // Turning the switch off cancels unused codes; turning it back on doesn't bring them back.
+    ({ code } = await createCode());
+    await saveApps(false, "appsOff");
+    expect((await setup(code)).status() === 404, "setup answers after turning off");
+    await saveApps(true, "appsOn");
+    expect((await setup(code)).status() === 400, "a code from before turning off still works");
+    await saveApps(false, "appsOff");
+    return `code ${code.slice(0, 2)}…: login handed over once; wrong, used, cancelled and switched-off codes refused`;
+  });
   await step("Own channel list for a player: pick, group, order, export and load back", async () => {
     const q = `username=${living.username}&password=${living.password}`;
     await page.goto(`${B}/admin/users`);
