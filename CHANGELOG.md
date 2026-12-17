@@ -2,9 +2,15 @@
 
 What changed in each release. Updating: run the installer again (see the README).
 
-## Unreleased
+## 0.9.0 (2026-12-17)
 
-- Films & series from Xtream Codes playlists, off by default. A playlist's Overview has a Films & series card with a switch, how many categories are shown, and a picker with Films and Series tabs. New categories start hidden, so nothing reaches a TV until you show it; show or hide all matching a search. Each player has its own switch too, on the playlist's Players tab. TVs get the lists and details from the provider; every play is a redirect to the provider, so video never passes through TV Tender. Plays show up as "Film: …" or "Series: …", and count toward streams in use. The provider's login and server address are kept out of error and sync messages. Plain M3U playlists are unchanged.
+- Movies & series from Xtream Codes playlists, off by default. A playlist's Overview has a Movies & series card with a switch, how many categories are shown, and a picker with Movies and Series tabs. New categories start hidden, so nothing reaches a TV until you show it; show or hide all matching a search. Each player has its own switch too, on the playlist's Players tab. TVs get the lists and details from the provider; every play is a redirect to the provider, so video never passes through TV Tender. Plays show up as "Movie: …" or "Series: …", and count toward streams in use. The provider's login and server address are kept out of error and sync messages. Plain M3U playlists are unchanged.
+- Turning on movies & series is easier to follow: the Overview card lists the three steps (switch on, show categories, turn on for players) and ticks each one off; the Players tab has a banner with "Turn on for all players", each player gets a badge, and new players get movies & series when the playlist has them on (#42).
+- The admin uses American spelling and says "Movies" instead of "Films" (#43); so do the README, docs and website (#44, #45).
+- Settings → TV Tender apps: a switch (off by default) for the upcoming TV Tender app for Android TV. With it on, People → player details → Create setup code makes an 8-character code that works once, for 7 days, so the app signs in without typing a username or password on the remote. Turning the switch off cancels unused codes (#46).
+- TV Tender for Windows: an installer that runs TV Tender as a Windows service, no Docker needed, with nightly backups and restore. Each release has `TVTender-<version>-setup.exe`. It isn't code-signed, so Windows SmartScreen asks first ("More info" → "Run anyway"). See [docs/windows.md](docs/windows.md) (#39, #41).
+- Security: guide links that come from a playlist (url-tvg) may only reach internet addresses, not your own network, checked again on every redirect. Guide links you type yourself still work with local addresses (#40).
+- Docs and website: Proxmox guide, setup diagrams and search-engine fixes.
 
 ## 0.8.6 (2026-12-08)
 
