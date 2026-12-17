@@ -96,7 +96,7 @@ export function appName(userAgent: string | null | undefined): string | null {
   if (!userAgent) return null;
   const u = userAgent;
   const known: [RegExp, string][] = [
-    [/^TVTender-TV\//, "TV Tender app"],
+    [/^TVTender-TV\//, "TV Tender Player"],
     [/tivimate/i, "TiviMate"],
     [/smarters/i, "IPTV Smarters"],
     [/televizo/i, "Televizo"],
