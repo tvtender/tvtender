@@ -53,6 +53,22 @@ p { margin: 8px 0; }
   padding: 0 16px; border-bottom: 1px solid var(--border); background: var(--panel);
 }
 .topbar > * { align-self: center; }
+/* NavProgress: a thin bar sliding along the top edge while the next page loads. Shown after a short wait, so
+   a page that comes straight away doesn't flash it. */
+.nav-progress {
+  position: fixed; left: 0; right: 0; top: 0; height: 3px; overflow: hidden; z-index: 1000;
+  pointer-events: none; opacity: 0; animation: nav-progress-in 0s linear 150ms forwards;
+}
+.nav-progress::before {
+  content: ""; position: absolute; top: 0; bottom: 0; left: -40%; width: 40%; border-radius: 3px;
+  background: linear-gradient(90deg, transparent, var(--accent) 30%, var(--accent) 70%, transparent);
+  animation: nav-progress-slide 1.1s ease-in-out infinite;
+}
+@keyframes nav-progress-in { to { opacity: 1; } }
+@keyframes nav-progress-slide { to { left: 100%; } }
+@media (prefers-reduced-motion: reduce) {
+  .nav-progress::before { left: 0; width: 100%; animation: none; opacity: 0.7; }
+}
 .topbar .brand { display: flex; align-items: center; gap: 8px; color: var(--text); line-height: 0; }
 .topbar .brand-tag { font-size: 12px; font-weight: 600; line-height: 1; color: var(--muted); border: 1px solid var(--border); border-radius: 999px; padding: 3px 8px; }
 .topbar .brand:hover { text-decoration: none; }
