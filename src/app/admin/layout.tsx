@@ -2,6 +2,7 @@ import Link from "next/link";
 import { requireAdmin } from "@/lib/auth";
 import { db } from "@/lib/db";
 import { NavLink } from "@/components/NavLink";
+import { NavProgress } from "@/components/NavProgress";
 import { Brand } from "@/components/Brand";
 import { LoaderCircle } from "lucide-react";
 import { guideStatus } from "@/lib/epg/refresh";
@@ -14,6 +15,7 @@ export default async function AdminLayout({ children }: { children: React.ReactN
   return (
     <>
       <header className="topbar">
+        <NavProgress />
         <Link href="/admin" className="brand"><Brand /><span className="brand-tag">Admin</span></Link>
         <nav>
           <NavLink href="/admin" exact>Home</NavLink>

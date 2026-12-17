@@ -178,6 +178,32 @@ export async function runChecks({ base: B, provider: PROV, shotsDir: SHOTS, chan
     await shot("01-home-empty");
     return nav;
   });
+  await step("Top bar: a slow page shows the loading bar and underlines its tab at once", async () => {
+    // Hold back the People page's data for 2 s, as a busy server would.
+    const slow = async (route) => {
+      if (route.request().headers()["rsc"]) await new Promise((r) => setTimeout(r, 2000));
+      // Next may drop a held request (a prefetch) and ask again; the dropped one is already handled.
+      await route.continue().catch(() => {});
+    };
+    await page.route(/\/admin\/users(\?|$)/, slow);
+    try {
+      const people = page.locator("header nav a", { hasText: /^People$/ });
+      await people.click();
+      await page.locator(".nav-progress").waitFor({ state: "visible", timeout: 1500 });
+      expect((await people.getAttribute("class"))?.includes("active"), "People not underlined while loading");
+      expect(new URL(page.url()).pathname === "/admin", "page changed before its data came");
+      await page.screenshot({ path: `${SHOTS}01b-nav-loading.png` });
+      await page.waitForURL((u) => new URL(u).pathname === "/admin/users");
+      await page.locator(".nav-progress").waitFor({ state: "detached", timeout: 5000 });
+    } finally {
+      await page.unroute(/\/admin\/users(\?|$)/, slow);
+    }
+    // A fast page doesn't flash it: the bar waits 150 ms before showing.
+    await page.locator("header nav a", { hasText: /^Home$/ }).click();
+    await page.waitForURL((u) => new URL(u).pathname === "/admin");
+    expect((await page.locator(".nav-progress").count()) === 0, "bar still there after the page came");
+    return "bar while People loaded, tab underlined at once, gone when the page came";
+  });
 
   // ---------- Playlists ----------
   async function addPlaylist({ type, name, urls, username, password, url }) {
