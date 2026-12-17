@@ -40,5 +40,16 @@ if (process.env.NEXT_PHASE !== "phase-production-build" && process.env.DISABLE_S
 
   setTimeout(tick, 60_000).unref(); // first check a minute after boot
   setInterval(tick, 15 * 60_000).unref();
+  // The e2e tests check guide requests more often than the 15-minute tick, so they don't have to wait for it.
+  const guideEvery = Number(process.env.GUIDE_CHECK_MS) || 0;
+  if (guideEvery) {
+    setInterval(async () => {
+      if (busy) return;
+      busy = true;
+      await runDueGuides()
+        .catch((err) => console.error("[scheduler]", err))
+        .finally(() => (busy = false));
+    }, guideEvery).unref();
+  }
   console.log("[scheduler] channel + guide scheduler started (checks every 15 min, refresh after 12 h, status check hourly)");
 }

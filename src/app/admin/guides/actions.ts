@@ -8,7 +8,7 @@ import { requireAdmin } from "@/lib/auth";
 import { db } from "@/lib/db";
 import { GUIDE_PRESETS } from "@/lib/epg/presets";
 import { clearPreview, startPreview } from "@/lib/epg/preview";
-import { feedsForSource, requestGuideRefresh, startGuideRefresh } from "@/lib/epg/refresh";
+import { feedsForSource, requestFullGuideRefresh, requestGuideRefresh, startGuideRefresh } from "@/lib/epg/refresh";
 
 const str = (f: FormData, k: string) => String(f.get(k) ?? "").trim();
 
@@ -89,11 +89,10 @@ export async function editFeed(formData: FormData) {
   const shiftMinutes = Number.isFinite(raw) ? Math.max(-MAX_SHIFT_MINUTES, Math.min(MAX_SHIFT_MINUTES, raw)) : 0;
   await db.epgSource.update({ where: { id: epg.id }, data: { name: epg.url ? name : epg.name, shiftMinutes } });
   if (shiftMinutes !== epg.shiftMinutes) {
-    // Every playlist using the feed: the next scheduler tick reloads its programmes with the new times.
-    await db.source.updateMany({
-      where: epg.sourceId ? { id: epg.sourceId } : { enabled: true },
-      data: { guideRequestedAt: new Date() },
-    });
+    // Every playlist using the feed: the next scheduler tick reloads its programmes with the new times (a full
+    // refresh, since the programmes already stored have the old ones).
+    const using = await db.source.findMany({ where: epg.sourceId ? { id: epg.sourceId } : { enabled: true }, select: { id: true } });
+    await requestFullGuideRefresh(using.map((s) => s.id));
   }
   await audit(admin.userId, "epg.edit", epg.sourceId ?? "shared", { id: epg.id, name, shiftMinutes });
   redirect(`${feedPage(epg.sourceId)}?ok=epgedit#guide`);

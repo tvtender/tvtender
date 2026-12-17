@@ -3,7 +3,16 @@
 //
 // Feeds: each source's own list (the provider's xmltv.php plus any URLs added on its page) and
 // shared feeds (sourceId null) used by every source. Earlier feeds win when several match.
-import { mkdtemp, rm } from "node:fs/promises";
+//
+// Quick update: showing or hiding categories or channels only changes which channels are visible, so a
+// full refresh (minutes: every feed downloaded again, every programme rewritten) isn't needed for it. A
+// full refresh keeps each feed's download in CACHE_DIR, with the channels whose programmes it stored;
+// a playlist that asks for a refresh then only gets its channels matched again and programmes added
+// for channels that have none yet, read from the kept files. Channels hidden since keep theirs until
+// the next full refresh, which also comes after 12 h, when nothing is kept (a new container), and after
+// changes that move programme times or the window (guide days, a feed's time shift).
+import { existsSync } from "node:fs";
+import { mkdir, readdir, readFile, rename, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { db } from "../db";
@@ -18,9 +27,28 @@ import { downloadPublicTo, downloadTo, readChannels, readProgrammes } from "./xm
 
 const REFRESH_AFTER_MS = 12 * 3_600_000;
 const MIN_GAP_MS = 60 * 60_000; // after a run (even a failed one) wait this long unless requested
-const REQUEST_DEBOUNCE_MS = 2 * 60_000;
+const REQUEST_DEBOUNCE_MS = Number(process.env.GUIDE_REQUEST_DEBOUNCE_MS) || 2 * 60_000; // the env is for the e2e tests
 const PAST_MS = 6 * 3_600_000;
 const WRITE_BATCH = 5000;
+
+/** Each feed's last full download (<feed id>.xml) and what was stored from it (<feed id>.json). */
+const CACHE_DIR = join(tmpdir(), "tvtender-guides");
+/** Present when the next refresh must be a full one (see requestFullGuideRefresh). */
+const FULL_MARKER = join(CACHE_DIR, "full-requested");
+type FeedCache = { downloadedAt: number; shiftMinutes: number; stored: string[] };
+const cacheFile = (feedId: string) => join(CACHE_DIR, `${feedId}.xml`);
+const cacheMeta = (feedId: string) => join(CACHE_DIR, `${feedId}.json`);
+
+async function readFeedCache(feedId: string): Promise<FeedCache | null> {
+  try {
+    const meta = JSON.parse(await readFile(cacheMeta(feedId), "utf8")) as FeedCache;
+    if (!existsSync(cacheFile(feedId)) || Date.now() - meta.downloadedAt > REFRESH_AFTER_MS) return null;
+    return meta;
+  } catch {
+    return null;
+  }
+}
+const writeFeedCache = (feedId: string, meta: FeedCache) => writeFile(cacheMeta(feedId), JSON.stringify(meta));
 
 let running = false;
 let rerun = false;
@@ -171,28 +199,69 @@ export async function rematchSource(sourceId: string) {
 
 /** Replaces a feed's programmes with this download's, except for `keep` (channels it left out, see droppedInUse). */
 async function storeProgrammes(feedId: string, path: string, wanted: Set<string>, keep: string[], shiftMinutes: number) {
+  return db.$transaction(
+    async (tx) => {
+      await tx.$executeRaw`DELETE FROM "Program" WHERE "epgSourceId" = ${feedId} AND NOT ("epgChannelId" = ANY(${keep}::text[]))`;
+      return insertProgrammes(tx, feedId, path, wanted, shiftMinutes);
+    },
+    { timeout: 20 * 60_000, maxWait: 30_000 },
+  );
+}
+
+type Tx = Parameters<Parameters<typeof db.$transaction>[0]>[0];
+
+/** Adds the file's programmes for `wanted` channels, within the guide window. Deletes nothing. */
+async function insertProgrammes(tx: Tx, feedId: string, path: string, wanted: Set<string>, shiftMinutes: number) {
+  if (!wanted.size) return 0;
   const now = Date.now();
   const shift = shiftMinutes * 60_000;
   // The window is in corrected time; the file's times are shift behind it.
   const from = new Date(now - PAST_MS - shift);
   const to = new Date(now + guideDays() * 86_400_000 - shift);
   const moved = (d: Date) => new Date(d.getTime() + shift).toISOString();
-  return db.$transaction(
-    async (tx) => {
-      await tx.$executeRaw`DELETE FROM "Program" WHERE "epgSourceId" = ${feedId} AND NOT ("epgChannelId" = ANY(${keep}::text[]))`;
-      if (!wanted.size) return 0;
-      return readProgrammes(path, wanted, from, to, async (rows) => {
-        await tx.$executeRaw`
-          INSERT INTO "Program" ("epgSourceId", "epgChannelId", "start", "stop", "title", "description", "subTitle", "category", "flags")
-          SELECT ${feedId}::text, ch, s::timestamp, e::timestamp, ti, de, su, ca, fl
-          FROM unnest(${rows.map((r) => r.channel)}::text[], ${rows.map((r) => moved(r.start))}::text[],
-                      ${rows.map((r) => moved(r.stop))}::text[], ${rows.map((r) => r.title)}::text[],
-                      ${rows.map((r) => r.description)}::text[], ${rows.map((r) => r.subTitle)}::text[],
-                      ${rows.map((r) => r.category)}::text[], ${rows.map((r) => r.flags)}::int[]) AS t(ch, s, e, ti, de, su, ca, fl)`;
-      });
-    },
-    { timeout: 20 * 60_000, maxWait: 30_000 },
-  );
+  return readProgrammes(path, wanted, from, to, async (rows) => {
+    await tx.$executeRaw`
+      INSERT INTO "Program" ("epgSourceId", "epgChannelId", "start", "stop", "title", "description", "subTitle", "category", "flags")
+      SELECT ${feedId}::text, ch, s::timestamp, e::timestamp, ti, de, su, ca, fl
+      FROM unnest(${rows.map((r) => r.channel)}::text[], ${rows.map((r) => moved(r.start))}::text[],
+                  ${rows.map((r) => moved(r.stop))}::text[], ${rows.map((r) => r.title)}::text[],
+                  ${rows.map((r) => r.description)}::text[], ${rows.map((r) => r.subTitle)}::text[],
+                  ${rows.map((r) => r.category)}::text[], ${rows.map((r) => r.flags)}::int[]) AS t(ch, s, e, ti, de, su, ca, fl)`;
+  });
+}
+
+/**
+ * Matches one source's channels again (and its fallback logos), with a line in its sync log, and clears its
+ * refresh request. Returns the channels each feed must have programmes for (empty when matching failed).
+ */
+async function matchSource(sourceId: string, startedAt: Date, note: string): Promise<Map<string, Set<string>>> {
+  const log = await db.syncLog.create({ data: { sourceId, type: "EPG" } });
+  let wanted = new Map<string, Set<string>>();
+  try {
+    const r = await rematchSource(sourceId);
+    wanted = r.wanted;
+    // Fallback logos depend on the guide match, so they are refreshed right after it.
+    const logos = await refreshLogos(sourceId, visibleChannelWhere(sourceId)).catch((err) => {
+      console.error(`[logos] source ${sourceId} failed: ${msg(err)}`);
+      return null;
+    });
+    await db.syncLog.update({
+      where: { id: log.id },
+      data: {
+        status: "OK",
+        finishedAt: new Date(),
+        stats: { visible: r.visible, matched: r.matched, byHow: r.byHow, feedChannels: r.feedChannels, fromProvider: r.fromProvider, fromPublic: r.fromPublic, built: r.built, logos },
+        message:
+          `Guide matched for ${r.matched.toLocaleString()} of ${r.visible.toLocaleString()} visible channels` +
+          (logos ? `; logos: ${logos.team.toLocaleString()} team, ${logos.library.toLocaleString()} from tv-logos, ${logos.org.toLocaleString()} from iptv-org, ${logos.guide.toLocaleString()} from guide feeds` : "") +
+          note,
+      },
+    });
+  } catch (err) {
+    await db.syncLog.update({ where: { id: log.id }, data: { status: "ERROR", finishedAt: new Date(), message: msg(err) } });
+  }
+  await db.source.updateMany({ where: { id: sourceId, guideRequestedAt: { lte: startedAt } }, data: { guideRequestedAt: null } });
+  return wanted;
 }
 
 /** Full refresh of every feed and every source. Concurrent calls queue one re-run. */
@@ -211,7 +280,8 @@ export async function refreshGuides(): Promise<void> {
   const failed = new Set<string>();
   let feedCount = 0;
   await loadGuideSettings().catch((err) => console.error("[guide] settings", err)); // days kept, logo library, ignore words
-  const dir = await mkdtemp(join(tmpdir(), "guide-"));
+  await mkdir(CACHE_DIR, { recursive: true });
+  await rm(FULL_MARKER, { force: true }); // this run is the full one that was asked for
   // Peak memory during the refresh, sampled every 2 s, so the heap cap can be sized from real use.
   const peak = { heap: 0, rss: 0 };
   const sample = () => {
@@ -238,14 +308,18 @@ export async function refreshGuides(): Promise<void> {
     const kept = new Map<string, string[]>(); // feed id → channels this download left out but still in use
     for (const [i, f] of feeds.entries()) {
       setStep(1, i + 1, feeds.length, f.name, `Downloading ${f.name} (${i + 1}/${feeds.length})…`);
-      const path = join(dir, `${f.id}.xml`);
+      const path = cacheFile(f.id);
+      // Downloaded beside the kept copy, which it replaces only once it's complete.
+      const part = `${path}.part`;
       try {
-        if (f.url) await (f.fromPlaylist ? downloadPublicTo : downloadTo)(f.url, path);
+        if (f.url) await (f.fromPlaylist ? downloadPublicTo : downloadTo)(f.url, part);
         else {
           const src = f.sourceId ? sourceById.get(f.sourceId) : null;
           if (!src || src.type !== "XTREAM") continue; // only Xtream servers have xmltv.php
-          await downloadProviderXmltv(src, path, downloadTo);
+          await downloadProviderXmltv(src, part, downloadTo);
         }
+        await rm(cacheMeta(f.id), { force: true }); // what was stored from the old file no longer holds
+        await rename(part, path);
         setStep(1, i + 1, feeds.length, f.name, `Reading ${f.name} channels…`);
         const read = await readChannels(path);
         const dropped = await droppedInUse(f.id, read.channels.map((c) => c.id));
@@ -257,6 +331,7 @@ export async function refreshGuides(): Promise<void> {
         await db.epgSource.update({ where: { id: f.id }, data: { channelCount: count, dataUntil: read.until && new Date(read.until.getTime() + f.shiftMinutes * 60_000), lastError: null } });
         files.set(f.id, path);
       } catch (err) {
+        await rm(part, { force: true });
         console.error(`[guide] feed ${f.name} failed: ${msg(err)}`);
         failed.add(f.name);
         await db.epgSource.update({ where: { id: f.id }, data: { lastError: msg(err) } });
@@ -267,38 +342,12 @@ export async function refreshGuides(): Promise<void> {
     const wanted = new Map<string, Set<string>>();
     for (const [i, s] of sources.entries()) {
       setStep(2, i + 1, sources.length, "", `Matching channels (${i + 1}/${sources.length})…`);
-      const log = await db.syncLog.create({ data: { sourceId: s.id, type: "EPG" } });
-      try {
-        const r = await rematchSource(s.id);
-        // Fallback logos depend on the guide match, so they are refreshed right after it.
-        setStep(2, i + 1, sources.length, "logos", `Matching logos (${i + 1}/${sources.length})…`);
-        const logos = await refreshLogos(s.id, visibleChannelWhere(s.id)).catch((err) => {
-          console.error(`[logos] source ${s.id} failed: ${msg(err)}`);
-          return null;
-        });
-        for (const [feedId, ids] of r.wanted) {
-          const all = wanted.get(feedId) ?? new Set<string>();
-          ids.forEach((id) => all.add(id));
-          wanted.set(feedId, all);
-        }
-        await db.syncLog.update({
-          where: { id: log.id },
-          data: {
-            status: "OK",
-            finishedAt: new Date(),
-            stats: { visible: r.visible, matched: r.matched, byHow: r.byHow, feedChannels: r.feedChannels, fromProvider: r.fromProvider, fromPublic: r.fromPublic, built: r.built, logos },
-            message:
-              `Guide matched for ${r.matched.toLocaleString()} of ${r.visible.toLocaleString()} visible channels` +
-              (logos ? `; logos: ${logos.team.toLocaleString()} team, ${logos.library.toLocaleString()} from tv-logos, ${logos.org.toLocaleString()} from iptv-org, ${logos.guide.toLocaleString()} from guide feeds` : ""),
-          },
-        });
-      } catch (err) {
-        await db.syncLog.update({ where: { id: log.id }, data: { status: "ERROR", finishedAt: new Date(), message: msg(err) } });
+      const r = await matchSource(s.id, startedAt, "");
+      for (const [feedId, ids] of r) {
+        const all = wanted.get(feedId) ?? new Set<string>();
+        ids.forEach((id) => all.add(id));
+        wanted.set(feedId, all);
       }
-      await db.source.updateMany({
-        where: { id: s.id, guideRequestedAt: { lte: startedAt } },
-        data: { guideRequestedAt: null },
-      });
     }
 
     // 3. Programmes, for matched visible channels only.
@@ -312,12 +361,20 @@ export async function refreshGuides(): Promise<void> {
         keep.forEach((id) => want.delete(id)); // not in this file anyway
         const count = await storeProgrammes(f.id, path, want, keep, f.shiftMinutes);
         await db.epgSource.update({ where: { id: f.id }, data: { programCount: count, lastSyncAt: new Date(), lastError: null } });
+        // Kept for quick updates: the file, and the channels that now have their programmes stored.
+        await writeFeedCache(f.id, { downloadedAt: Date.now(), shiftMinutes: f.shiftMinutes, stored: [...want, ...keep] });
       } catch (err) {
         console.error(`[guide] programs for ${f.name} failed: ${msg(err)}`);
         failed.add(f.name);
         await db.epgSource.update({ where: { id: f.id }, data: { lastError: msg(err) } });
+        await rm(path, { force: true });
       }
-      await rm(path, { force: true });
+    }
+    // Files of feeds that are gone or turned off.
+    const current = new Set(feeds.map((f) => f.id));
+    for (const name of await readdir(CACHE_DIR).catch(() => [] as string[])) {
+      const id = name.replace(/\.(xml|json|xml\.part)$/, "");
+      if (id !== name && !current.has(id)) await rm(join(CACHE_DIR, name), { force: true });
     }
     await db.program.deleteMany({ where: { stop: { lt: new Date(Date.now() - PAST_MS) } } });
     sample();
@@ -330,7 +387,6 @@ export async function refreshGuides(): Promise<void> {
     console.error("[guide] refresh failed:", err);
   } finally {
     clearInterval(sampler);
-    await rm(dir, { recursive: true, force: true }).catch(() => {});
     running = false;
     progress = "";
     lastRunAt = Date.now();
@@ -351,14 +407,84 @@ export async function requestGuideRefresh(sourceId: string) {
   await db.source.update({ where: { id: sourceId }, data: { guideRequestedAt: new Date() } }).catch(() => {});
 }
 
+/**
+ * For changes that move programme times or the guide window (guide days, a feed's time shift): the next
+ * refresh is a full one, since the programmes already stored are no longer right.
+ */
+export async function requestFullGuideRefresh(sourceIds: string[]) {
+  await mkdir(CACHE_DIR, { recursive: true });
+  await writeFile(FULL_MARKER, new Date().toISOString());
+  for (const id of sourceIds) await requestGuideRefresh(id);
+}
+
+/**
+ * Quick update for the sources that asked (see the top of this file). False when nothing is kept from a
+ * full refresh yet, so the caller runs a full one instead.
+ */
+async function quickRefresh(sourceIds: string[]): Promise<boolean> {
+  const feeds = await db.epgSource.findMany({ where: { enabled: true }, select: { id: true, name: true } });
+  const caches = new Map<string, FeedCache>();
+  for (const f of feeds) {
+    const c = await readFeedCache(f.id);
+    if (c) caches.set(f.id, c);
+  }
+  if (!caches.size) return false;
+  if (running || previewing) return true; // a refresh started while the caches were read: it covers this request
+
+  running = true;
+  const startedAt = new Date();
+  step = { phase: 2, at: 0, of: 0, item: "", startedAt: startedAt.getTime() };
+  try {
+    await loadGuideSettings().catch((err) => console.error("[guide] settings", err));
+    const wanted = new Map<string, Set<string>>();
+    for (const [i, id] of sourceIds.entries()) {
+      setStep(2, i + 1, sourceIds.length, "", `Matching channels (${i + 1}/${sourceIds.length})…`);
+      for (const [feedId, ids] of await matchSource(id, startedAt, " (quick update)")) {
+        const all = wanted.get(feedId) ?? new Set<string>();
+        ids.forEach((x) => all.add(x));
+        wanted.set(feedId, all);
+      }
+    }
+    // Programmes only for channels that have none stored yet; hidden ones keep theirs until the next full refresh.
+    let added = 0;
+    const todo = [...wanted].filter(([feedId]) => caches.has(feedId));
+    for (const [i, [feedId, ids]] of todo.entries()) {
+      const cache = caches.get(feedId)!;
+      const stored = new Set(cache.stored);
+      const missing = new Set([...ids].filter((x) => !stored.has(x)));
+      if (!missing.size) continue;
+      const name = feeds.find((f) => f.id === feedId)?.name ?? "";
+      setStep(3, i + 1, todo.length, name, `Adding ${name} programs…`);
+      const count = await db.$transaction((tx) => insertProgrammes(tx, feedId, cacheFile(feedId), missing, cache.shiftMinutes), {
+        timeout: 10 * 60_000,
+        maxWait: 30_000,
+      });
+      await db.epgSource.update({ where: { id: feedId }, data: { programCount: { increment: count } } });
+      await writeFeedCache(feedId, { ...cache, stored: [...stored, ...missing] });
+      added += count;
+    }
+    console.log(`[guide] quick update in ${Math.round((Date.now() - startedAt.getTime()) / 1000)}s (${added.toLocaleString()} programs added)`);
+  } catch (err) {
+    console.error("[guide] quick update failed:", err);
+  } finally {
+    running = false;
+    progress = "";
+    if (rerun) {
+      rerun = false;
+      void refreshGuides();
+    }
+  }
+  return true;
+}
+
 /** Called from the scheduler tick. */
 export async function runDueGuides() {
   if (running || previewing) return;
-  const requested = await db.source.findFirst({
+  const requested = await db.source.findMany({
     where: { guideRequestedAt: { lt: new Date(Date.now() - REQUEST_DEBOUNCE_MS) } },
     select: { id: true },
   });
-  if (!requested && Date.now() - lastRunAt < MIN_GAP_MS) return;
+  if (!requested.length && Date.now() - lastRunAt < MIN_GAP_MS) return;
   const stale = await db.epgSource.findFirst({
     where: {
       enabled: true,
@@ -367,5 +493,6 @@ export async function runDueGuides() {
     },
     select: { id: true },
   });
-  if (requested || stale) await refreshGuides();
+  if (stale || (requested.length && existsSync(FULL_MARKER))) return refreshGuides();
+  if (requested.length && !(await quickRefresh(requested.map((r) => r.id)))) await refreshGuides();
 }
