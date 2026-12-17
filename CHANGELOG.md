@@ -2,6 +2,12 @@
 
 What changed in each release. Updating: run the installer again (see the README).
 
+## 0.9.1 (2026-12-17)
+
+- Showing or hiding categories or channels no longer starts a full guide refresh. A full refresh now keeps each feed's download, and after a show/hide change a quick update matches the channels again and adds programs only for channels that just got shown, from those downloads. On a big playlist that takes seconds instead of minutes, and the admin stays fast meanwhile. Hidden channels keep their programs until the next full refresh (every 12 hours, or Refresh now). Changing guide days or a feed's time shift still runs a full refresh (#49).
+- The admin and user pages show a thin loading bar at the top while the next page loads, and underline the tab you clicked at once (#48).
+- The admin calls the Android TV app "TV Tender Player" (#47).
+
 ## 0.9.0 (2026-12-17)
 
 - Movies & series from Xtream Codes playlists, off by default. A playlist's Overview has a Movies & series card with a switch, how many categories are shown, and a picker with Movies and Series tabs. New categories start hidden, so nothing reaches a TV until you show it; show or hide all matching a search. Each player has its own switch too, on the playlist's Players tab. TVs get the lists and details from the provider; every play is a redirect to the provider, so video never passes through TV Tender. Plays show up as "Movie: …" or "Series: …", and count toward streams in use. The provider's login and server address are kept out of error and sync messages. Plain M3U playlists are unchanged.
