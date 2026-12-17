@@ -1407,6 +1407,38 @@ export async function runChecks({ base: B, provider: PROV, shotsDir: SHOTS, chan
     }, "extra feed not deleted", 20_000);
     return "NHL Network: 'NHL Network USA' offered (not chosen), applied, TVs get NHL Tonight; undone";
   });
+  await step("Showing a category: a quick guide update gives its channels programs, no full refresh", async () => {
+    const q = `username=${living.username}&password=${living.password}`;
+    const xmltv = async () => (await admin.request.get(`${B}/xmltv.php?${q}`)).text();
+    const count = (re) => (appLog().match(re) ?? []).length;
+    const setUk = async (label) => {
+      await page.goto(`${B}/admin/sources/${alice}/categories?q=UK`);
+      await page.locator("tr", { hasText: "UK| ENTERTAINMENT" }).locator(`button:has-text("${label}")`).click();
+      const other = label === "Show" ? "Hide" : "Show";
+      await until(async () => {
+        await page.reload();
+        return (await page.locator("tr", { hasText: "UK| ENTERTAINMENT" }).locator(`button:has-text("${other}")`).count()) === 1;
+      }, `not ${label === "Show" ? "shown" : "hidden"}`);
+    };
+    expect(!(await xmltv()).includes("<title>BBC One Live</title>"), "BBC One already on the TV");
+    // Guide requests are checked every 2 s here instead of every 15 min, so the check doesn't wait for the scheduler.
+    await restartApp({ GUIDE_CHECK_MS: "2000", GUIDE_REQUEST_DEBOUNCE_MS: "1000" });
+    try {
+      const full = count(/\[guide\] refresh done/g);
+      const quick = count(/\[guide\] quick update in/g);
+      await setUk("Show");
+      await until(async () => count(/\[guide\] quick update in/g) > quick && (await xmltv()).includes("<title>BBC One Live</title>"), "no quick update with BBC One's programs", 60_000);
+      expect(count(/\[guide\] refresh done/g) === full, "a full refresh ran");
+      await page.goto(`${B}/admin/guides`);
+      await shot("11e-guide-quick-update");
+      await setUk("Hide"); // back, for the checks that follow
+      await until(async () => !(await xmltv()).includes("<title>BBC One Live</title>"), "BBC One still on the TV", 30_000);
+    } finally {
+      await restartApp();
+    }
+    const line = /\[guide\] quick update in \d+s \(([\d,]+) programs added\)/.exec(appLog())?.[1];
+    return `UK| ENTERTAINMENT shown: quick update (${line ?? "?"} programs added), BBC One Live on the TV, no full refresh; hidden again`;
+  });
   await step("Streams in use (Settings → Alerts, off by default): checked after a channel start, alert when all are in use", async () => {
     const q = `username=${living.username}&password=${living.password}`;
     const play = (id) => admin.request.get(`${B}/live/${living.username}/${living.password}/${id}.ts`, { maxRedirects: 0 });

@@ -6,7 +6,7 @@ import { redirect } from "next/navigation";
 import { audit } from "@/lib/audit";
 import { requireAdmin } from "@/lib/auth";
 import { db } from "@/lib/db";
-import { requestGuideRefresh } from "@/lib/epg/refresh";
+import { requestFullGuideRefresh, requestGuideRefresh } from "@/lib/epg/refresh";
 import { clampDays, guideSettings, loadGuideSettings, parseIgnoreWords } from "@/lib/guide-settings";
 import { checkForUpdates } from "@/lib/updates";
 
@@ -31,7 +31,9 @@ export async function saveGuideSettings(formData: FormData) {
   if (changed) {
     await audit(admin.userId, "settings.guide", undefined, next);
     const sources = await db.source.findMany({ where: { enabled: true }, select: { id: true } });
-    for (const s of sources) await requestGuideRefresh(s.id);
+    // More or fewer days to keep changes the programmes stored, not just the matching: a full refresh.
+    if (before.guideDays !== next.guideDays) await requestFullGuideRefresh(sources.map((s) => s.id));
+    else for (const s of sources) await requestGuideRefresh(s.id);
   }
   revalidatePath("/admin/settings");
   revalidatePath("/admin/guides");
