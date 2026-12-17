@@ -196,6 +196,7 @@ export function PlaylistScanner({
                         {res?.maxConnections != null ? (
                           <>
                             {res.maxConnections}
+                            <span className="m-label"> stream{res.maxConnections === 1 ? "" : "s"}</span>
                             <span className="sub">{res.activeConnections ?? "?"} in use</span>
                           </>
                         ) : (
@@ -206,6 +207,7 @@ export function PlaylistScanner({
                         {res?.channels != null ? (
                           <>
                             {res.channels.toLocaleString()}
+                            <span className="m-label"> channels</span>
                             <span className="sub">{res.groups} group{res.groups === 1 ? "" : "s"}{res.hasGuide ? " · guide" : ""}</span>
                           </>
                         ) : res?.categories != null ? (

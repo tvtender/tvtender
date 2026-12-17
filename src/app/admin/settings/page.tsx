@@ -155,7 +155,7 @@ export default async function SettingsPage({ searchParams }: { searchParams: Pro
                 {ignoreRows.map((r) => (
                   <tr key={r.word}>
                     <td>{r.word}</td>
-                    <td>{r.count.toLocaleString()}</td>
+                    <td>{r.count.toLocaleString()}<span className="m-label"> channel{r.count === 1 ? "" : "s"}</span></td>
                     <td>
                       {r.example ? (
                         <>

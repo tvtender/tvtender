@@ -95,7 +95,7 @@ export default async function GuidesPage({ searchParams }: { searchParams: Promi
           const log = s.syncLogs[0];
           const stats = (log?.stats ?? {}) as GuideStats;
           return (
-            <div key={s.id} className="list-row">
+            <div key={s.id} className="list-row match-row">
               {log?.status === "OK" && stats.visible != null ? (
                 <Status tone="success" label="Matched" iconOnly />
               ) : log?.status === "ERROR" ? (
@@ -109,7 +109,7 @@ export default async function GuidesPage({ searchParams }: { searchParams: Promi
               ) : log?.status !== "ERROR" ? (
                 <span className="match-pct muted">not matched yet</span>
               ) : null}
-              {s.guideRequestedAt && <Status tone="info" icon={Clock} label="Update queued" title="Players get the new guide within about 15 minutes" />}
+              {s.guideRequestedAt && <span className="match-queued"><Status tone="info" icon={Clock} label="Update queued" title="Players get the new guide within about 15 minutes" /></span>}
               <span className="spacer" />
               <Link href={`/admin/sources/${s.id}/guide`} style={{ fontSize: "13px" }}>Review matches →</Link>
               {log?.status === "OK" && stats.visible != null && hasBreakdown(stats) ? (

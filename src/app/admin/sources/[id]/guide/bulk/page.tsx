@@ -104,7 +104,7 @@ export default async function BulkGuideMatchPage({ params }: { params: Promise<{
                       {c.name}
                       <span className="sub">{c.category?.name}</span>
                     </td>
-                    <td>
+                    <td className="pick-cell">
                       <select name={`pick_${c.id}`} defaultValue={likely ? `${sugg[0].feedId}|${sugg[0].xmltvId}` : ""} aria-label={`Guide for ${c.name}`} style={{ maxWidth: 420 }}>
                         <option value="">Leave as is</option>
                         {sugg.map((s) => (
