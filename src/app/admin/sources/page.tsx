@@ -130,6 +130,7 @@ export default async function SourcesPage({
                       <td>{s.owner ? userLabel(s.owner) : <span className="badge">unassigned</span>}</td>
                       <td>
                         {s._count.channels.toLocaleString()}
+                        <span className="m-label"> channels</span>
                         <span className="sub">{s._count.categories} categor{s._count.categories === 1 ? "y" : "ies"}</span>
                       </td>
                       <td><ExpiryStatus expiresAt={s.expiresAt} warnDays={expiryDays} /></td>

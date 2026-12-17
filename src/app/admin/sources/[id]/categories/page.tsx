@@ -203,7 +203,7 @@ export default async function CategoriesPage({
                   {list.map((c) => (
                     <tr key={c.id} className={c.hidden ? "off" : undefined}>
                       <td>{c.name}</td>
-                      <td>{c.count.toLocaleString()}</td>
+                      <td>{c.count.toLocaleString()}<span className="m-label"> channel{c.count === 1 ? "" : "s"}</span></td>
                       <td>
                         {c.skipped ? (
                           <Status tone="neutral" label="Not imported" />

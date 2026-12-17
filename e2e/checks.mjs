@@ -1148,8 +1148,14 @@ export async function runChecks({ base: B, provider: PROV, shotsDir: SHOTS, chan
     await page.getByLabel("Search channels").fill("bbc");
     await until(async () => /hidden on the playlist/.test(await innerTextOf(page.locator(".cl-results"))), "BBC One not offered");
     await page.locator(".cl-results li", { hasText: "BBC One" }).getByRole("button", { name: /Add/ }).click();
-    // Move BBC One above NHL Network.
-    await page.getByRole("button", { name: "Move BBC One up" }).click();
+    // Move BBC One above NHL Network. On phones the ↑ ↓ buttons are in the ⋯ menu.
+    if (phone) {
+      expect(!(await page.getByRole("button", { name: "Move BBC One up" }).isVisible()), "↑ shown on a phone");
+      await page.getByRole("button", { name: "More moves for BBC One" }).click();
+      await page.getByRole("menuitem", { name: "Move up" }).click();
+    } else {
+      await page.getByRole("button", { name: "Move BBC One up" }).click();
+    }
     expect((await page.locator(".count-pill").innerText()).startsWith("5 /"), "count isn't 5");
     await shot("14-channel-list");
     await page.getByRole("button", { name: "Save", exact: true }).click();
@@ -1727,8 +1733,9 @@ export async function runChecks({ base: B, provider: PROV, shotsDir: SHOTS, chan
     await page.getByLabel("Ignore words, one per line").fill("BACKUP\nNews\n★\nbackup");
     await Promise.all([page.waitForURL(/ok=guide/), page.getByRole("button", { name: "Save guide settings" }).click()]);
     const table = await page.locator(".ignore-card table").innerText();
-    expect(/BACKUP\s+0\s+not in any channel name/.test(table), `BACKUP row: ${table}`);
-    expect(/News\s+\d+\s+Fox News\s+matched as “fox”/.test(table), `News row: ${table}`);
+    // On phones each count says " channels" (the table has no header row there).
+    expect(/BACKUP\s+0( channels)?\s+not in any channel name/.test(table), `BACKUP row: ${table}`);
+    expect(/News\s+\d+( channels?)?\s+Fox News\s+matched as “fox”/.test(table), `News row: ${table}`);
     expect((await page.getByLabel("Ignore words, one per line").inputValue()) === "BACKUP\nNews\n★", "duplicate not dropped");
     expect((await days.inputValue()) === "5" && !(await lib.isChecked()), "days/switch not saved");
     await shot("10b-settings-guide");
