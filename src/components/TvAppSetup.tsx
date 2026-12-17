@@ -25,8 +25,8 @@ export async function TvAppSetup({ login }: { login: Login }) {
   return (
     <div className="app-setup">
       <div className="app-setup-head">
-        <strong>TV Tender app</strong>
-        <span className="muted">Set up a TV running the app with a one-time code.</span>
+        <strong>TV Tender Player</strong>
+        <span className="muted">Set up a TV running TV Tender Player with a one-time code.</span>
       </div>
       {code ? (
         <>
@@ -42,7 +42,7 @@ export async function TvAppSetup({ login }: { login: Login }) {
             <CopyBlock label="Message for the TV" value={message} />
             <form action={cancelAppCode}>
               <input type="hidden" name="id" value={login.id} />
-              <SubmitButton className="link" pendingText="Cancelling…">Cancel code</SubmitButton>
+              <SubmitButton className="link" pendingText="Canceling…">Cancel code</SubmitButton>
             </form>
           </div>
         </>

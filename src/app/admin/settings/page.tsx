@@ -247,7 +247,7 @@ export default async function SettingsPage({ searchParams }: { searchParams: Pro
             <span>
               Use TV Tender apps
               <span className="sub">
-                On: a player&apos;s details on People get a <strong>Create setup code</strong> button, and the TV Tender app can
+                On: a player&apos;s details on People get a <strong>Create setup code</strong> button, and TV Tender Player can
                 find this server on your home network. Off: no setup codes, and any unused ones stop working. TVs already set
                 up keep working, and so do TiviMate, Smarters and other players.
               </span>
