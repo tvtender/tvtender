@@ -2,6 +2,10 @@
 
 What changed in each release. Updating: run the installer again (see the README).
 
+## 0.9.4 (2026-12-18)
+
+- Sports for TV Tender Player: TV Tender now gives the TV app live and upcoming games with live scores, the game situation (football down and distance, baseball count and bases), top players and college rankings, each with the TV's own channels that show it, plus a card per favorite team (record, last result, next game). NBA and Formula 1 join the schedule, and NBA teams can be picked as favorites on Admin → Sports. Scores refresh every 30 seconds while a game is on (#53).
+
 ## 0.9.3 (2026-12-18)
 
 - TV Tender Player gets tidier guide titles. Many providers put the episode in the title ("Show - Episode") and mark live or new programs with small letters ("ᴸᶦᵛᵉ", "ᴺᵉʷ") or a "Live:" prefix. For TV Tender Player, TV Tender now splits the episode into its own line and turns those marks into Live / New tags. Other players get the guide exactly as before (#52).
