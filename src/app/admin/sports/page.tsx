@@ -9,13 +9,12 @@ import { db } from "@/lib/db";
 import { SPORTS_HOURS, loadGames, type Game } from "@/lib/sports";
 import { sportsSettings } from "@/lib/sports-guide";
 import { LEAGUES, LEAGUE_NAME, PRO } from "@/lib/sports-schedule";
-import { teamId, teamOptions, type ProTeamLeague } from "@/lib/team-logos";
+import { PRO_TEAM_LEAGUES, teamId, teamOptions, type ProTeamLeague } from "@/lib/team-logos";
 import { saveSportsSettings } from "./actions";
 
 export const dynamic = "force-dynamic";
 
 const SHOWN_CHANNELS = 3;
-const PRO_LEAGUES: ProTeamLeague[] = ["NFL", "NHL", "MLB"];
 
 function Channels({ game }: { game: Game }) {
   if (!game.channels.length) return <span className="sub">Not found on this playlist&apos;s channels</span>;
@@ -174,8 +173,8 @@ export default async function SportsPage({ searchParams }: { searchParams: Promi
             </label>
           </div>
           <h3>Favorite teams</h3>
-          <p className="hint">Their games are listed first on this page. Nothing changes on the TVs.</p>
-          {PRO_LEAGUES.map((league) => {
+          <p className="hint">Their games are listed first on this page, and TV Tender Player shows them as team cards on its Sports screen.</p>
+          {PRO_TEAM_LEAGUES.map((league) => {
             const teams = teamOptions(league);
             const picked = teams.filter((t) => fav.has(t.id)).length;
             return (
@@ -206,7 +205,7 @@ export default async function SportsPage({ searchParams }: { searchParams: Promi
       {!source && <p className="empty">Add a playlist first.</p>}
       {source && games.length === 0 && (
         <div className="card">
-          <p className="empty">No MLB, NFL, NHL, college or NASCAR games in the next {SPORTS_HOURS} hours.</p>
+          <p className="empty">No NFL, NBA, NHL, MLB, college, F1 or NASCAR games in the next {SPORTS_HOURS} hours.</p>
         </div>
       )}
 
