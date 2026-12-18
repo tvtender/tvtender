@@ -102,7 +102,8 @@ let syncLog = [];
 function guide() {
   const withGuide = chans.filter((c) => c.epg_channel_id && !dropped.has(c.epg_channel_id));
   return `<?xml version="1.0"?><tv>${withGuide.map((c) => `<channel id="${c.epg_channel_id}"><display-name>${c.name}</display-name></channel>`).join("")}${withGuide
-    .map((c) => `<programme start="${xmltvTime(-1)}" stop="${xmltvTime(1)}" channel="${c.epg_channel_id}"><title>${c.name} Live</title></programme>`)
+    // ESPN's show packs its episode and a small-letter Live mark into the title, as many providers do.
+    .map((c) => `<programme start="${xmltvTime(-1)}" stop="${xmltvTime(1)}" channel="${c.epg_channel_id}"><title>${c.epg_channel_id === "ESPN.us" ? "SportsCenter - Late Edition ᴸᶦᵛᵉ" : `${c.name} Live`}</title></programme>`)
     .join("")}${
     // A live NHL game on ESPN after its show, and a rerun that must not count as a game.
     withGuide.some((c) => c.epg_channel_id === "ESPN.us")

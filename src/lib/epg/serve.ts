@@ -10,6 +10,7 @@ import { eventGuideFix } from "../sports-guide";
 import { channelCountry } from "./match";
 import { feedsForSource } from "./refresh";
 import { LIVE, PREMIERE, PREVIOUSLY_SHOWN } from "./xmltv";
+import { tidyProgramme } from "./tidy";
 
 /**
  * The guide id players get for a channel. Matched id first, then a built event or name guide;
@@ -78,6 +79,8 @@ export async function xmltvResponse(
   init: ResponseInit,
   preferFreeLogos = false,
   scope: Prisma.ChannelWhereInput = visibleChannelWhere(sourceId),
+  /** TV Tender Player asks for titles tidied (episode lines, Live / New marks); see tidy.ts. */
+  tidy = false,
 ) {
   const channels = await db.channel.findMany({
     where: { ...scope, epgMatch: { not: null } },
@@ -185,7 +188,7 @@ export async function xmltvResponse(
       let out = "";
       for (const p of rows) {
         out += `<programme start="${xmltvTime(p.start)}" stop="${xmltvTime(p.stop)}" channel="${esc(p.epgChannelId)}">`;
-        out += programmeBody(p);
+        out += programmeBody(tidy ? { ...p, ...tidyProgramme(p) } : p);
         out += "</programme>\n";
       }
       if (out) controller.enqueue(enc.encode(out));
