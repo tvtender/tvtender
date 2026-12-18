@@ -2,6 +2,10 @@
 
 What changed in each release. Updating: run the installer again (see the README).
 
+## 0.9.3 (2026-12-18)
+
+- TV Tender Player gets tidier guide titles. Many providers put the episode in the title ("Show - Episode") and mark live or new programs with small letters ("ᴸᶦᵛᵉ", "ᴺᵉʷ") or a "Live:" prefix. For TV Tender Player, TV Tender now splits the episode into its own line and turns those marks into Live / New tags. Other players get the guide exactly as before (#52).
+
 ## 0.9.2 (2026-12-17)
 
 - The guide sent to players now includes each program's episode title, genres and new / rerun / live marks, which TV Tender already stored but left out. TV Tender Player shows them on a program's details; other players use what they support (#51).
