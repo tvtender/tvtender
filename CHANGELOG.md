@@ -2,6 +2,11 @@
 
 What changed in each release. Updating: run the installer again (see the README).
 
+## 0.9.2 (2026-12-17)
+
+- The guide sent to players now includes each program's episode title, genres and new / rerun / live marks, which TV Tender already stored but left out. TV Tender Player shows them on a program's details; other players use what they support (#51).
+- Phone layout: no page scrolls sideways any more. Channel rows in a channel list have more room (on phones, Move up / Move down are in the ⋯ menu), and bare numbers are labeled ("12 channels") (#50).
+
 ## 0.9.1 (2026-12-17)
 
 - Showing or hiding categories or channels no longer starts a full guide refresh. A full refresh now keeps each feed's download, and after a show/hide change a quick update matches the channels again and adds programs only for channels that just got shown, from those downloads. On a big playlist that takes seconds instead of minutes, and the admin stays fast meanwhile. Hidden channels keep their programs until the next full refresh (every 12 hours, or Refresh now). Changing guide days or a feed's time shift still runs a full refresh (#49).
