@@ -2,6 +2,10 @@
 
 What changed in each release. Updating: run the installer again (see the README).
 
+## 0.9.5 (2026-12-18)
+
+- Sports team cards in TV Tender Player show the team's place in its division again ("8th in Atlantic"), now read from ESPN's standings, and hockey records include overtime losses ("12-17-5") (#54).
+
 ## 0.9.4 (2026-12-18)
 
 - Sports for TV Tender Player: TV Tender now gives the TV app live and upcoming games with live scores, the game situation (football down and distance, baseball count and bases), top players and college rankings, each with the TV's own channels that show it, plus a card per favorite team (record, last result, next game). NBA and Formula 1 join the schedule, and NBA teams can be picked as favorites on Admin → Sports. Scores refresh every 30 seconds while a game is on (#53).
