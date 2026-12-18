@@ -8,6 +8,7 @@ import { authenticatePlayer, noStore, playerChannelWhere, publicUrl, visibleChan
 import { providerApiJson } from "@/lib/xtream";
 import { channelForTvId, tvIdOverrides } from "@/lib/tv-ids";
 import { streamsInUse } from "@/lib/streams";
+import { sportsJson } from "@/lib/sports-player";
 import { vodCategoryJson, vodInfoJson, vodListResponse } from "@/lib/vod";
 
 export const dynamic = "force-dynamic";
@@ -219,6 +220,9 @@ async function handle(req: Request) {
       return json(await vodInfoJson(ctx, "FILM", params.get("vod_id") ?? ""));
     case "get_series_info":
       return json(await vodInfoJson(ctx, "SERIES", params.get("series_id") ?? ""));
+    // TV Tender Player's Sports screen (not part of the Xtream API).
+    case "get_sports":
+      return json(await sportsJson(ctx, params));
     default:
       // Unknown actions get an empty list, which keeps players happy.
       return json([]);

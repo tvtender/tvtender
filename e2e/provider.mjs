@@ -114,18 +114,73 @@ function guide() {
 }
 
 // A fake ESPN scoreboard (the app's SPORTS_SCHEDULE_URL points here): the NHL game on ESPN at +1 h, a game
-// whose only airing is a rerun (+4 h), the NFL event slot's game (+2 h) and a college game no channel shows.
+// whose only airing is a rerun (+4 h), the NFL event slot's game (+2 h), a college game no channel shows,
+// and two games on now (no channel shows them): NBA with top scorers, MLB with the count and bases.
 const at = (h) => new Date(Date.now() + h * 3600e3).toISOString().slice(0, 16) + "Z";
 const logo = (lg, c) => `https://a.espncdn.com/i/teamlogos/${lg}/500/scoreboard/${c}.png`;
-const team = (lg, homeAway, name, location, abbr) => ({ homeAway, score: "0", team: { name, location, shortDisplayName: name, abbreviation: abbr, logo: logo(lg, abbr.toLowerCase()) } });
-const game = (id, name, h, tv, comp) => ({ id, name, date: at(h), status: { type: { state: "pre", shortDetail: "" } }, competitions: [{ broadcasts: [{ names: tv }], competitors: comp }] });
+const team = (lg, homeAway, name, location, abbr, more = {}) => ({
+  id: `${lg}-${abbr}`,
+  homeAway,
+  score: "0",
+  team: { id: `${lg}-${abbr}`, name, location, shortDisplayName: name, abbreviation: abbr, logo: logo(lg, abbr.toLowerCase()), color: "041e42" },
+  records: [{ summary: "10-5" }],
+  ...more,
+});
+const game = (id, name, h, tv, comp, more = {}) => ({
+  id,
+  name,
+  date: at(h),
+  status: { type: { state: "pre", shortDetail: "" } },
+  competitions: [{ broadcasts: [{ names: tv }], competitors: comp, venue: { fullName: "Test Arena" }, ...more }],
+});
+const live = (g, detail) => ({ ...g, status: { type: { state: "in", shortDetail: detail } } });
+const scorer = (name, value, id) => ({ name: "points", abbreviation: "PTS", leaders: [{ displayValue: value, athlete: { shortName: name, headshot: `https://a.espncdn.com/i/headshots/nba/players/full/${id}.png` } }] });
 const SCOREBOARD = {
   "hockey/nhl": [
     game("1", "Florida Panthers at New York Islanders", 1, ["ESPN"], [team("nhl", "away", "Panthers", "Florida", "FLA"), team("nhl", "home", "Islanders", "New York", "NYI")]),
     game("2", "Boston Bruins at Toronto Maple Leafs", 4, ["TNT"], [team("nhl", "away", "Bruins", "Boston", "BOS"), team("nhl", "home", "Maple Leafs", "Toronto", "TOR")]),
   ],
-  "football/nfl": [game("3", "Buffalo Bills at New York Jets", 2, ["CBS"], [team("nfl", "away", "Bills", "Buffalo", "BUF"), team("nfl", "home", "Jets", "New York", "NYJ")])],
-  "basketball/mens-college-basketball": [game("4", "Rider Broncs at UConn Huskies", 3, ["FS1"], [team("ncaa", "away", "Broncs", "Rider", "RID"), team("ncaa", "home", "Huskies", "UConn", "CONN")])],
+  "football/nfl": [
+    game("3", "Buffalo Bills at New York Jets", 2, ["CBS"], [team("nfl", "away", "Bills", "Buffalo", "BUF"), team("nfl", "home", "Jets", "New York", "NYJ")], {
+      leaders: [{ name: "passingYards", abbreviation: "PYDS", leaders: [{ displayValue: "3120 YDS, 24 TD", athlete: { shortName: "J. Allen", headshot: "https://a.espncdn.com/i/headshots/nfl/players/full/3918298.png", team: { id: "nfl-BUF" } } }] }],
+    }),
+  ],
+  "basketball/nba": [
+    live(
+      game("5", "Boston Celtics at New York Knicks", -1, ["MSG"], [
+        team("nba", "away", "Celtics", "Boston", "BOS", { score: "88", leaders: [scorer("J. Tatum", "27", "4065648")] }),
+        team("nba", "home", "Knicks", "New York", "NY", { score: "91", leaders: [scorer("J. Brunson", "30", "3934672")] }),
+      ]),
+      "Q4 5:12",
+    ),
+  ],
+  "baseball/mlb": [
+    live(
+      game("6", "New York Yankees at Boston Red Sox", -1, ["YES"], [team("mlb", "away", "Yankees", "New York", "NYY", { score: "3" }), team("mlb", "home", "Red Sox", "Boston", "BOS", { score: "2" })], {
+        situation: { balls: 2, strikes: 1, outs: 2, onFirst: true, onSecond: false, onThird: true, lastPlay: { text: "Devers singled to right." } },
+      }),
+      "Bot 7th",
+    ),
+  ],
+  "basketball/mens-college-basketball": [
+    game("4", "Rider Broncs at UConn Huskies", 3, ["FS1"], [team("ncaa", "away", "Broncs", "Rider", "RID"), team("ncaa", "home", "Huskies", "UConn", "CONN", { curatedRank: { current: 4 } })]),
+  ],
+};
+
+// ESPN team pages for the favorite-team cards: Florida Panthers (NHL|fla).
+const TEAMS = {
+  "hockey/nhl/fla": {
+    team: { id: "26", displayName: "Florida Panthers", shortDisplayName: "Panthers", abbreviation: "FLA", color: "041e42", standingSummary: "1st in Atlantic Division", record: { items: [{ summary: "22-9-3" }] } },
+  },
+};
+const schedTeam = (id, abbr, name, homeAway, score, winner) => ({ homeAway, winner, score: score && { displayValue: score }, team: { id, abbreviation: abbr, shortDisplayName: name, logos: [{ href: logo("nhl", abbr.toLowerCase()) }] } });
+const SCHEDULES = {
+  "hockey/nhl/fla": {
+    events: [
+      { date: at(-48), competitions: [{ status: { type: { state: "post" } }, competitors: [schedTeam("26", "FLA", "Panthers", "home", "4", true), schedTeam("5", "TB", "Lightning", "away", "2", false)] }] },
+      { date: at(1), competitions: [{ status: { type: { state: "pre" } }, broadcasts: [{ media: { shortName: "ESPN" } }], competitors: [schedTeam("26", "FLA", "Panthers", "away"), schedTeam("12", "NYI", "Islanders", "home")] }] },
+    ],
+  },
 };
 
 /** Starts the fake provider on 127.0.0.1:`port`. Returns the http.Server (call .close() when done). */
@@ -193,6 +248,13 @@ export function startProvider(port) {
     if (u.pathname === "/github/releases/latest") {
       res.setHeader("content-type", "application/json");
       return res.end(JSON.stringify({ tag_name: "v9.9.0", html_url: "https://github.com/tvtender/tvtender/releases/tag/v9.9.0" }));
+    }
+    const espnTeam = /^\/espn\/(.+)\/teams\/([^/]+)(\/schedule)?$/.exec(u.pathname);
+    if (espnTeam) {
+      const body = (espnTeam[3] ? SCHEDULES : TEAMS)[`${espnTeam[1]}/${espnTeam[2]}`];
+      res.statusCode = body ? 200 : 404;
+      res.setHeader("content-type", "application/json");
+      return res.end(JSON.stringify(body ?? { code: 404 }));
     }
     const espn = /^\/espn\/(.+)\/scoreboard$/.exec(u.pathname);
     if (espn) {

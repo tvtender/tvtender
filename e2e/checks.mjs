@@ -1534,6 +1534,40 @@ export async function runChecks({ base: B, provider: PROV, shotsDir: SHOTS, chan
     await shot("13b-sports-settings");
     return "Panthers game under Your teams; Bills vs Jets slot's guide reads Buffalo Bills at New York Jets, NFL. TV: CBS.";
   });
+  await step("TV app Sports: games with this TV's channels, live state, top players, favorite team card", async () => {
+    const q = `username=${living.username}&password=${living.password}`;
+    const streams = await (await admin.request.get(`${B}/player_api.php?${q}&action=get_live_streams`)).json();
+    const sports = await (await admin.request.get(`${B}/player_api.php?${q}&action=get_sports`)).json();
+    const g = (name) => sports.games.find((x) => x.name === name);
+    const names = sports.games.map((x) => x.name).join(" | ");
+    // Live games first, with scores, status and the game situation.
+    expect(sports.games[0].live && sports.games[1].live, `live games not first: ${names}`);
+    const nba = g("Boston Celtics at New York Knicks");
+    expect(nba?.status === "Q4 5:12" && nba.teams.map((t) => t.score).join() === "88,91", `NBA live game wrong: ${JSON.stringify(nba)}`);
+    expect(nba.leaders.map((l) => `${l.team} ${l.name} ${l.value} ${l.stat}`).join() === "BOS J. Tatum 27 PTS,NY J. Brunson 30 PTS" && nba.leaders[0].headshot?.includes("/headshots/"), `NBA leaders: ${JSON.stringify(nba.leaders)}`);
+    const mlb = g("New York Yankees at Boston Red Sox");
+    expect(JSON.stringify(mlb?.situation) === JSON.stringify({ balls: 2, strikes: 1, outs: 2, bases: [true, false, true], lastPlay: "Devers singled to right." }), `MLB situation: ${JSON.stringify(mlb?.situation)}`);
+    // Coming up: team details and the channels by this TV's own ids.
+    const nhl = g("Florida Panthers at New York Islanders");
+    expect(nhl && !nhl.live && nhl.teams[0].abbr === "FLA" && nhl.teams[0].record === "10-5" && nhl.teams[0].color === "041e42" && nhl.venue === "Test Arena", `NHL game: ${JSON.stringify(nhl)}`);
+    const espn = streams.find((s) => s.name === "ESPN");
+    expect(espn && nhl.channels.some((c) => c.stream_id === espn.stream_id && !c.event), `NHL game not on this TV's ESPN: ${JSON.stringify(nhl.channels)}`);
+    const ids = new Set(streams.map((s) => s.stream_id));
+    const strays = sports.games.flatMap((x) => x.channels).filter((c) => !ids.has(c.stream_id));
+    expect(strays.length === 0, `channels this TV doesn't have: ${JSON.stringify(strays)}`);
+    expect(g("Buffalo Bills at New York Jets")?.leaders[0]?.name === "J. Allen", "NFL game leader missing");
+    expect(!g("Rider Broncs at UConn Huskies"), "college game with no channel listed");
+    // The favorite team's card: record, standing, last result and next game.
+    const card = sports.teams.find((t) => t.id === "NHL|fla");
+    expect(
+      card?.record === "22-9-3" && card.standing === "1st in Atlantic Division" && card.last?.won === true && card.last.score === "4" && card.last.opponent.abbr === "TB" && card.next?.opponent.abbr === "NYI" && !card.next.home && card.next.tv.join() === "ESPN",
+      `team card: ${JSON.stringify(card)}`,
+    );
+    // Other players get an empty list for actions they don't know; a wrong password gets auth 0.
+    const bad = await (await admin.request.get(`${B}/player_api.php?username=${living.username}&password=wrong&action=get_sports`)).json();
+    expect(bad.user_info?.auth === 0, "get_sports without a login");
+    return `${sports.games.length} games (${sports.games.filter((x) => x.live).length} live); NHL on ESPN by this TV's id; Panthers card 22-9-3, beat TB 4-2`;
+  });
   await step("Home: Mom online, Playlists card, checklist gone", async () => {
     await page.goto(`${B}/admin`);
     const t = await text();

@@ -5,9 +5,9 @@ import { redirect } from "next/navigation";
 import { audit } from "@/lib/audit";
 import { requireAdmin } from "@/lib/auth";
 import { db } from "@/lib/db";
-import { teamOptions } from "@/lib/team-logos";
+import { PRO_TEAM_LEAGUES, teamOptions } from "@/lib/team-logos";
 
-const VALID = new Set((["NFL", "NHL", "MLB"] as const).flatMap((l) => teamOptions(l).map((t) => t.id)));
+const VALID = new Set(PRO_TEAM_LEAGUES.flatMap((l) => teamOptions(l).map((t) => t.id)));
 
 /** Settings form on Admin → Sports. */
 export async function saveSportsSettings(formData: FormData) {
