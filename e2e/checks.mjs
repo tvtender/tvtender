@@ -1521,6 +1521,14 @@ export async function runChecks({ base: B, provider: PROV, shotsDir: SHOTS, chan
         xml.includes("<sub-title>Boston Bruins at Toronto Maple Leafs</sub-title><category>Sports</category><category>Hockey</category><previously-shown/>"),
       `programme details missing: ${xml.slice(xml.indexOf("NHL Hockey") - 120, xml.indexOf("NHL Hockey") + 300)}`,
     );
+    // TV Tender Player asks for tidied titles: episode line out of the title, Live marks as <live/>. Others get them as sent.
+    const tidy = await (await admin.request.get(`${B}/xmltv.php?${q}&tidy=1`)).text();
+    expect(xml.includes("<title>SportsCenter - Late Edition ᴸᶦᵛᵉ</title>"), "plain guide changed the title");
+    expect(
+      tidy.includes("<title>SportsCenter</title><sub-title>Late Edition</sub-title><live/>") &&
+        tidy.includes("<title>NHL Hockey</title><sub-title>Florida Panthers at New York Islanders</sub-title><category>Sports</category><category>Hockey</category><new/><live/>"),
+      `tidied guide wrong: ${tidy.slice(tidy.indexOf("SportsCenter") - 120, tidy.indexOf("SportsCenter") + 500)}`,
+    );
     await page.locator("details#settings > summary").click();
     await page.locator("details.team-league > summary", { hasText: "NHL" }).click();
     await shot("13b-sports-settings");

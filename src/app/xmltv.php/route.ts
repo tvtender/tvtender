@@ -16,7 +16,7 @@ export async function GET(req: Request) {
   if (!ctx) return new Response("Invalid login", noStore({ status: 401 }));
   recordDownload(req, ctx.login.id, "GUIDE");
 
-  if (await hasStoredGuide(ctx.source.id)) return xmltvResponse(ctx.source.id, noStore(), ctx.source.preferFreeLogos, playerChannelWhere(ctx));
+  if (await hasStoredGuide(ctx.source.id)) return xmltvResponse(ctx.source.id, noStore(), ctx.source.preferFreeLogos, playerChannelWhere(ctx), params.get("tidy") === "1");
 
   if (ctx.source.type === "M3U") {
     // Not refreshed yet: send players to the playlist's own guide link if it had one.
