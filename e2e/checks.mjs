@@ -1563,6 +1563,15 @@ export async function runChecks({ base: B, provider: PROV, shotsDir: SHOTS, chan
       card?.record === "22-9-3" && card.standing === "1st in Atlantic" && card.last?.won === true && card.last.score === "4" && card.last.opponent.abbr === "TB" && card.next?.opponent.abbr === "NYI" && !card.next.home && card.next.tv.join() === "ESPN",
       `team card: ${JSON.stringify(card)}`,
     );
+    // A TV's own favorite teams replace the household's; the team list has every league and the household picks.
+    const own = await (await admin.request.get(`${B}/player_api.php?${q}&action=get_sports&teams=${encodeURIComponent("NHL|xyz,NBA|nope")}`)).json();
+    expect(own.teams.length === 0 && own.games.length === sports.games.length, `own teams not used: ${JSON.stringify(own.teams)}`);
+    const choices = await (await admin.request.get(`${B}/player_api.php?${q}&action=get_sports_teams`)).json();
+    const panthers = choices.leagues?.find((l) => l.league === "NHL")?.teams.find((t) => t.id === "NHL|fla");
+    expect(
+      choices.household?.join() === "NHL|fla" && choices.leagues.map((l) => l.league).join() === "NFL,NBA,NHL,MLB" && panthers?.short === "Panthers" && panthers.logo.includes("/nhl/500-dark/fla.png"),
+      `team list: ${JSON.stringify({ household: choices.household, panthers })}`,
+    );
     // Other players get an empty list for actions they don't know; a wrong password gets auth 0.
     const bad = await (await admin.request.get(`${B}/player_api.php?username=${living.username}&password=wrong&action=get_sports`)).json();
     expect(bad.user_info?.auth === 0, "get_sports without a login");
