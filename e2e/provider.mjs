@@ -170,7 +170,17 @@ const SCOREBOARD = {
 // ESPN team pages for the favorite-team cards: Florida Panthers (NHL|fla).
 const TEAMS = {
   "hockey/nhl/fla": {
-    team: { id: "26", displayName: "Florida Panthers", shortDisplayName: "Panthers", abbreviation: "FLA", color: "041e42", standingSummary: "1st in Atlantic Division", record: { items: [{ summary: "22-9-3" }] } },
+    // Like ESPN's: no standingSummary, and the hockey record without overtime losses (those are in stats).
+    team: { id: "26", displayName: "Florida Panthers", shortDisplayName: "Panthers", abbreviation: "FLA", color: "041e42", record: { items: [{ type: "total", summary: "22-9", stats: [{ name: "otLosses", value: 3 }] }] } },
+  },
+};
+// ESPN's standings by division (not in order): the Panthers lead the Atlantic on points.
+const standingRow = (id, points, wins) => ({ team: { id }, stats: [{ name: "points", value: points }, { name: "wins", value: wins }] });
+const STANDINGS = {
+  "hockey/nhl": {
+    children: [
+      { name: "Eastern Conference", children: [{ name: "Atlantic Division", standings: { entries: [standingRow("20", 40, 18), standingRow("26", 47, 22), standingRow("1", 44, 20)] } }] },
+    ],
   },
 };
 const schedTeam = (id, abbr, name, homeAway, score, winner) => ({ homeAway, winner, score: score && { displayValue: score }, team: { id, abbreviation: abbr, shortDisplayName: name, logos: [{ href: logo("nhl", abbr.toLowerCase()) }] } });
@@ -252,6 +262,13 @@ export function startProvider(port) {
     const espnTeam = /^\/espn\/(.+)\/teams\/([^/]+)(\/schedule)?$/.exec(u.pathname);
     if (espnTeam) {
       const body = (espnTeam[3] ? SCHEDULES : TEAMS)[`${espnTeam[1]}/${espnTeam[2]}`];
+      res.statusCode = body ? 200 : 404;
+      res.setHeader("content-type", "application/json");
+      return res.end(JSON.stringify(body ?? { code: 404 }));
+    }
+    const espnStandings = /^\/espn\/(.+)\/standings$/.exec(u.pathname);
+    if (espnStandings) {
+      const body = STANDINGS[espnStandings[1]];
       res.statusCode = body ? 200 : 404;
       res.setHeader("content-type", "application/json");
       return res.end(JSON.stringify(body ?? { code: 404 }));

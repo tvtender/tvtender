@@ -1560,7 +1560,7 @@ export async function runChecks({ base: B, provider: PROV, shotsDir: SHOTS, chan
     // The favorite team's card: record, standing, last result and next game.
     const card = sports.teams.find((t) => t.id === "NHL|fla");
     expect(
-      card?.record === "22-9-3" && card.standing === "1st in Atlantic Division" && card.last?.won === true && card.last.score === "4" && card.last.opponent.abbr === "TB" && card.next?.opponent.abbr === "NYI" && !card.next.home && card.next.tv.join() === "ESPN",
+      card?.record === "22-9-3" && card.standing === "1st in Atlantic" && card.last?.won === true && card.last.score === "4" && card.last.opponent.abbr === "TB" && card.next?.opponent.abbr === "NYI" && !card.next.home && card.next.tv.join() === "ESPN",
       `team card: ${JSON.stringify(card)}`,
     );
     // Other players get an empty list for actions they don't know; a wrong password gets auth 0.
