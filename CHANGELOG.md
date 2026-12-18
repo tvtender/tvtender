@@ -2,6 +2,10 @@
 
 What changed in each release. Updating: run the installer again (see the README).
 
+## 0.9.6 (2026-12-18)
+
+- TV Tender Player can keep its own favorite teams: picked on the TV (Settings → Sports, or by holding OK on a team card), they replace the household's on that TV's Sports screen. A TV with none of its own still uses the ones set on Admin → Sports (#55).
+
 ## 0.9.5 (2026-12-18)
 
 - Sports team cards in TV Tender Player show the team's place in its division again ("8th in Atlantic"), now read from ESPN's standings, and hockey records include overtime losses ("12-17-5") (#54).
