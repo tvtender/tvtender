@@ -1515,6 +1515,12 @@ export async function runChecks({ base: B, provider: PROV, shotsDir: SHOTS, chan
     const q = `username=${living.username}&password=${living.password}`;
     const xml = await (await admin.request.get(`${B}/xmltv.php?${q}`)).text();
     expect(xml.includes("<title>Buffalo Bills at New York Jets</title>") && xml.includes("<desc>NFL. TV: CBS.</desc>"), "event guide not from the schedule");
+    // Stored programmes keep their episode title, genres and new/rerun marks for the TV app's details.
+    expect(
+      xml.includes("<title>Live: NHL Hockey</title><sub-title>Florida Panthers at New York Islanders</sub-title><category>Sports</category><category>Hockey</category><new/>") &&
+        xml.includes("<sub-title>Boston Bruins at Toronto Maple Leafs</sub-title><category>Sports</category><category>Hockey</category><previously-shown/>"),
+      `programme details missing: ${xml.slice(xml.indexOf("NHL Hockey") - 120, xml.indexOf("NHL Hockey") + 300)}`,
+    );
     await page.locator("details#settings > summary").click();
     await page.locator("details.team-league > summary", { hasText: "NHL" }).click();
     await shot("13b-sports-settings");
