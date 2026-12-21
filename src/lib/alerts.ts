@@ -62,6 +62,8 @@ async function detect(now: number, cfg: AlertConfig): Promise<Found[]> {
       expiresAt: true,
       streamsFullAt: true,
       streamsFullDetail: true,
+      shortListAt: true,
+      shortListDetail: true,
       owner: { select: { name: true, email: true } },
       urls: { select: { url: true, lastOkAt: true, lastError: true } },
       syncLogs: { where: { type: "EPG", status: { not: "RUNNING" } }, orderBy: { startedAt: "desc" }, take: cfg.guideFailures, select: { status: true, message: true } },
@@ -79,6 +81,17 @@ async function detect(now: number, cfg: AlertConfig): Promise<Found[]> {
         kind: "SOURCE_ERROR",
         title: `${s.name} (${who}) isn't working`,
         detail: `${sentence(s.lastError)}${lastOk ? ` Last worked ${date(new Date(lastOk))}.` : ""}`,
+        href,
+      });
+    }
+
+    // A list that suddenly came back much shorter: the channels are kept, the admin decides (sync.ts).
+    if (cfg.sourceErrors && s.shortListAt) {
+      found.push({
+        key: `short:${s.id}`,
+        kind: "SOURCE_ERROR",
+        title: `${s.name} (${who}) sent a much shorter channel list`,
+        detail: `${s.shortListDetail ?? ""} The channels you have were kept.`.trim(),
         href,
       });
     }

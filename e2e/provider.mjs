@@ -97,6 +97,8 @@ let activeCons = 0;
 let vodFails = false;
 // Category lists that don't parse (GET /__badcats?on=1): the provider answers 200 with an object, not a list.
 let vodCatsBroken = false;
+// Only the first 3 channels are listed (GET /__short?on=1), like a provider with a hiccup.
+let shortList = false;
 // Channel syncs that reached the channel list (GET /__syncs), so a check knows a sync has passed its category steps.
 let syncLog = [];
 function guide() {
@@ -213,7 +215,7 @@ export function startProvider(port) {
       if (action === "get_live_categories") return res.end(JSON.stringify(cats));
       if (action === "get_live_streams") {
         syncLog.push(user);
-        return res.end(JSON.stringify(user === "carol" ? carolChans : chans));
+        return res.end(JSON.stringify(user === "carol" ? carolChans : shortList ? chans.slice(0, 3) : chans));
       }
       // Every category request is logged in the list log (GET /__lists), so "nothing asked" can be checked.
       if (action === "get_vod_categories" || action === "get_series_categories") {
@@ -285,6 +287,10 @@ export function startProvider(port) {
     }
     if (u.pathname === "/__badcats") {
       vodCatsBroken = u.searchParams.get("on") === "1";
+      return res.end("ok");
+    }
+    if (u.pathname === "/__short") {
+      shortList = u.searchParams.get("on") === "1";
       return res.end("ok");
     }
     if (u.pathname === "/__syncs") {

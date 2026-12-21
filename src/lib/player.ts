@@ -11,7 +11,10 @@ import { db } from "./db";
 import { isLimited, rateLimit } from "./ratelimit";
 import { bestBaseUrl } from "./xtream";
 
-const FAIL_LIMIT = 20; // failed logins per IP per 15 minutes
+// Failed logins per 15 minutes. Counted per login name first, so one TV with an old password doesn't shut out
+// the other TVs behind the same home address; the address as a whole is capped against guessing many names.
+const FAIL_LIMIT = 20;
+const FAIL_LIMIT_IP = 100;
 const FAIL_WINDOW_MS = 15 * 60_000;
 
 export function clientIp(req: Request): string {
@@ -48,15 +51,32 @@ function safeEqual(a: string, b: string) {
   return x.length === y.length && timingSafeEqual(x, y);
 }
 
-export type PlayerContext = NonNullable<Awaited<ReturnType<typeof authenticatePlayer>>>;
+/**
+ * Why a player isn't let in: "refused" is final (wrong, revoked or deleted login). "busy" (too many failed tries)
+ * and "paused" (the login is right, but its playlist or person is turned off) pass, and must not look like a
+ * refused login: TV Tender Player up to 0.2.8 forgets its login when it's refused.
+ */
+export type LoginProblem = "refused" | "busy" | "paused";
 
-/** Validates player credentials. Returns null for any failure (bad login, revoked, disabled, rate-limited). */
+export type PlayerContext = Exclude<Awaited<ReturnType<typeof authenticatePlayer>>, LoginProblem>;
+
+/** The answer for a player that isn't let in: 401 for a refused login, 429 or 503 for "try again later". */
+export function loginProblemResponse(why: LoginProblem): Response {
+  if (why === "refused") return new Response("Invalid login", noStore({ status: 401 }));
+  const [status, text] = why === "busy" ? [429, "Too many failed logins, try again later"] : [503, "This login is paused, try again later"];
+  return new Response(text, noStore({ status, headers: { "Retry-After": "300" } }));
+}
+
+/** Validates player credentials: who is asking, or why they aren't let in. */
 export async function authenticatePlayer(req: Request, username: string | null, password: string | null) {
   const ip = clientIp(req);
-  if (isLimited(`player-fail:${ip}`, FAIL_LIMIT)) return null;
+  const nameKey = `player-fail:${ip}|${(username ?? "").slice(0, 64)}`;
+  const ipKey = `player-fail:${ip}`;
+  if (isLimited(nameKey, FAIL_LIMIT) || isLimited(ipKey, FAIL_LIMIT_IP)) return "busy" as const;
   const fail = () => {
-    rateLimit(`player-fail:${ip}`, FAIL_LIMIT, FAIL_WINDOW_MS);
-    return null;
+    rateLimit(nameKey, FAIL_LIMIT, FAIL_WINDOW_MS);
+    rateLimit(ipKey, FAIL_LIMIT_IP, FAIL_WINDOW_MS);
+    return "refused" as const;
   };
   if (!username || !password) return fail();
 
@@ -67,8 +87,9 @@ export async function authenticatePlayer(req: Request, username: string | null, 
       source: { include: { urls: true } },
     },
   });
-  if (!login || login.revokedAt || login.user.disabled || !login.source.enabled) return fail();
+  if (!login || login.revokedAt) return fail();
   if (!safeEqual(decryptSecret(login.passwordEnc), password)) return fail();
+  if (login.user.disabled || !login.source.enabled) return "paused" as const;
 
   touchLogin(req, login, /^\/(live|timeshift)\//.test(new URL(req.url).pathname));
   return { login, source: login.source };

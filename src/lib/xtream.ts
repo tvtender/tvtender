@@ -275,24 +275,31 @@ export async function* listItems<T>(path: string): AsyncGenerator<T> {
   }
 }
 
-/** Downloads get_live_streams (~57k channels / 21 MB for a big provider) and calls `onItem` per channel. */
-export async function streamLiveStreams(source: SourceWithUrls, onItem: (item: XtreamLiveStream) => Promise<void>) {
+/**
+ * Downloads get_live_streams (~57k channels / 21 MB for a big provider) and hands `use` a reader for it, which
+ * calls its callback per channel. It can be read more than once (the sync counts before it writes).
+ */
+export async function withLiveStreams<T>(
+  source: SourceWithUrls,
+  use: (read: (onItem: (item: XtreamLiveStream) => Promise<void> | void) => Promise<void>) => Promise<T>,
+): Promise<T> {
   const dir = await mkdtemp(join(tmpdir(), "channels-"));
   const path = join(dir, "live.json");
   try {
     await downloadProviderList(source, { action: "get_live_streams" }, path);
-    let count = 0;
-    try {
-      for await (const item of listItems<XtreamLiveStream>(path)) {
-        await onItem(item);
-        count++;
+    return await use(async (onItem) => {
+      let count = 0;
+      try {
+        for await (const item of listItems<XtreamLiveStream>(path)) {
+          await onItem(item);
+          count++;
+        }
+      } catch (err) {
+        const detail = redactLogin(describe(err), loginSecrets(source, decryptSecret(source.passwordEnc)));
+        throw new XtreamError(count > 0 ? `Channel list was cut off after ${count} items: ${detail}` : `Channel list is not valid JSON: ${detail}`);
       }
-    } catch (err) {
-      const detail = redactLogin(describe(err), loginSecrets(source, decryptSecret(source.passwordEnc)));
-      throw new XtreamError(count > 0 ? `Channel list was cut off after ${count} items: ${detail}` : `Channel list is not valid JSON: ${detail}`);
-    }
-    if (count === 0) throw new XtreamError("provider returned an empty channel list");
-    return count;
+      if (count === 0) throw new XtreamError("provider returned an empty channel list");
+    });
   } finally {
     await rm(dir, { recursive: true, force: true });
   }

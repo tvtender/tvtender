@@ -5,7 +5,7 @@ import { db } from "@/lib/db";
 import { guideId, playerChannelName } from "@/lib/epg/serve";
 import { playerLogo } from "@/lib/logos";
 import { recordDownload } from "@/lib/activity";
-import { authenticatePlayer, noStore, publicUrl, visibleChannelWhere } from "@/lib/player";
+import { authenticatePlayer, loginProblemResponse, noStore, publicUrl, visibleChannelWhere } from "@/lib/player";
 import { tvIdOverrides } from "@/lib/tv-ids";
 
 export const dynamic = "force-dynamic";
@@ -18,7 +18,7 @@ export async function GET(req: Request) {
   const username = params.get("username");
   const password = params.get("password");
   const ctx = await authenticatePlayer(req, username, password);
-  if (!ctx) return new Response("Invalid login", noStore({ status: 401 }));
+  if (typeof ctx === "string") return loginProblemResponse(ctx);
   if (req.method === "GET") recordDownload(req, ctx.login.id, "LIST");
 
   const output = params.get("output");

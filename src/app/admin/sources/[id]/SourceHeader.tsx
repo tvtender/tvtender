@@ -13,7 +13,7 @@ import { MessageBar } from "@/components/MessageBar";
 import { SourceStatus } from "@/components/Status";
 import { SubmitButton } from "@/components/SubmitButton";
 import type { GuideStats } from "@/components/GuideCoverage";
-import { syncSourceAction, testSourceAction } from "../actions";
+import { acceptShortList, syncSourceAction, testSourceAction } from "../actions";
 import { AutoRefresh } from "../AutoRefresh";
 
 export type SourceTab = "overview" | "players" | "categories" | "films" | "guide" | "logos" | "settings";
@@ -71,6 +71,8 @@ export async function SourceHeader({ id, tab, messages = {} }: { id: string; tab
       lastError: true,
       lastSyncAt: true,
       lastCheckedAt: true,
+      shortListAt: true,
+      shortListDetail: true,
       syncLogs: { orderBy: { startedAt: "desc" }, where: { type: "CHANNELS" }, take: 1, select: { status: true } },
       _count: { select: { categories: true, playerLogins: { where: { revokedAt: null } } } },
     },
@@ -131,6 +133,23 @@ export async function SourceHeader({ id, tab, messages = {} }: { id: string; tab
           {NOTICES[ok]}
           {carriedNote(fixes) && ` ${carriedNote(fixes)}`}
           {tvIdsNote(ids) && ` ${tvIdsNote(ids)}`}
+        </MessageBar>
+      )}
+      {source.shortListAt && (
+        <MessageBar
+          tone="warning"
+          title="Much shorter channel list"
+          dismissible={false}
+          action={
+            <form action={acceptShortList}>
+              <input type="hidden" name="id" value={id} />
+              <input type="hidden" name="tab" value={tab} />
+              <SubmitButton className="secondary" disabled={running} pendingText="Starting sync…">Use the new list</SubmitButton>
+            </form>
+          }
+        >
+          {source.shortListDetail} Your channels were kept, and TV Tender checks again every hour. If the change is
+          real, use the new list; it&apos;s used by itself after 3 days.
         </MessageBar>
       )}
       {source.lastError && (

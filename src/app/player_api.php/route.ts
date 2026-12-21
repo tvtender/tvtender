@@ -4,7 +4,7 @@ import { guideId, playerChannelName, shortEpg } from "@/lib/epg/serve";
 import { playerLogo } from "@/lib/logos";
 import { recordDownload } from "@/lib/activity";
 import { OUTPUT_SELECT, listedChannels, listedGroups, type OutputChannel } from "@/lib/channel-list";
-import { authenticatePlayer, noStore, playerChannelWhere, publicUrl, visibleChannelWhere, type PlayerContext } from "@/lib/player";
+import { authenticatePlayer, loginProblemResponse, noStore, playerChannelWhere, publicUrl, visibleChannelWhere, type PlayerContext } from "@/lib/player";
 import { providerApiJson } from "@/lib/xtream";
 import { channelForTvId, tvIdOverrides } from "@/lib/tv-ids";
 import { streamsInUse } from "@/lib/streams";
@@ -193,7 +193,12 @@ async function handle(req: Request) {
   const params = await readParams(req);
   const password = params.get("password");
   const ctx = await authenticatePlayer(req, params.get("username"), password);
-  if (!ctx) return json({ user_info: { auth: 0 } });
+  if (typeof ctx === "string") {
+    // The Xtream API answers a refused login with 200 and auth 0; "try again later" keeps its own status.
+    const { status, headers } = loginProblemResponse(ctx);
+    headers.delete("content-type");
+    return Response.json({ user_info: { auth: 0 } }, { status: ctx === "refused" ? 200 : status, headers });
+  }
 
   switch (params.get("action")) {
     case null:
