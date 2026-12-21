@@ -2,13 +2,13 @@
 
 What changed in each release. Updating: run the installer again (see the README).
 
-## Unreleased
+## 0.9.8 (2026-12-21)
 
-- Nightly backups are automatic with Docker too, as they already were on Windows: a small backup container saves the database in `~/tvtender/backups` every night after 3:15 and keeps the newest 14. Run the installer again to get it. If you had added `backup.sh` to your crontab, you can take that line out.
-- The installer makes a backup before every update, and stops without changing anything if that fails. On Windows, TV Tender makes one before an update that changes the database.
-- Forgot your password? There's now a command on the server that gives an account a new one (README, docs/windows.md).
-- Security (Windows): sign-in limits can no longer be avoided by sending a made-up address with each try.
-- Expired sign-ins, sync history older than 30 days and activity records older than a year are now cleaned up.
+- Nightly backups are automatic with Docker too, as they already were on Windows: a small backup container saves the database in `~/tvtender/backups` every night after 3:15 and keeps the newest 14. Run the installer again to get it. If you had added `backup.sh` to your crontab, you can take that line out (#57).
+- The installer makes a backup before every update, and stops without changing anything if that fails. On Windows, TV Tender makes one before an update that changes the database (#57).
+- Forgot your password? There's now a command on the server that gives an account a new one (README, docs/windows.md) (#57).
+- Security (Windows): sign-in limits can no longer be avoided by sending a made-up address with each try (#57).
+- Expired sign-ins, sync history older than 30 days and activity records older than a year are now cleaned up (#57).
 
 ## 0.9.7 (2026-12-21)
 
