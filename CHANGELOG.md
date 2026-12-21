@@ -2,12 +2,12 @@
 
 What changed in each release. Updating: run the installer again (see the README).
 
-## Unreleased
+## 0.9.7 (2026-12-21)
 
-- A provider that suddenly lists far fewer channels (less than half) no longer wipes your work on them. The channels you have are kept, with their names, numbers, guide fixes and hidden categories; the playlist's page and Alerts say what happened, and TV Tender checks again every hour. If the change is real, choose "Use the new list" on the playlist, or leave it: after 3 days it's used by itself.
-- One TV with an old or wrong password no longer shuts out the other TVs in the same home: failed logins are counted per login, with a higher limit for the whole address.
-- While a playlist or person is paused, or after too many failed logins, TVs are told to try again later instead of that their login is wrong. TV Tender Player used to forget its login then and ask for a new setup code; this also protects TVs with the current version.
-- Fixed: a database hiccup at the start of a channel sync could stop that playlist from syncing until a restart.
+- A provider that suddenly lists far fewer channels (less than half) no longer wipes your work on them. The channels you have are kept, with their names, numbers, guide fixes and hidden categories; the playlist's page and Alerts say what happened, and TV Tender checks again every hour. If the change is real, choose "Use the new list" on the playlist, or leave it: after 3 days it's used by itself (#56).
+- One TV with an old or wrong password no longer shuts out the other TVs in the same home: failed logins are counted per login, with a higher limit for the whole address (#56).
+- While a playlist or person is paused, or after too many failed logins, TVs are told to try again later instead of that their login is wrong. TV Tender Player used to forget its login then and ask for a new setup code; this also protects TVs with the current version (#56).
+- Fixed: a database hiccup at the start of a channel sync could stop that playlist from syncing until a restart (#56).
 
 ## 0.9.6 (2026-12-18)
 
