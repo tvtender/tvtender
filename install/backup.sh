@@ -1,31 +1,73 @@
 #!/bin/sh
-# Database backup for TV Tender. Run it from anywhere; it works in its own folder (next to docker-compose.yml)
-# and keeps the newest 14 dumps in ./backups. Nightly, from your crontab (no sudo needed if you're in the
-# docker group):
-#   (crontab -l 2>/dev/null; echo "15 3 * * * $HOME/tvtender/backup.sh >> $HOME/tvtender/backups/backup.log 2>&1") | crontab -
+# Database backups for TV Tender: compressed dumps in ./backups next to docker-compose.yml, the newest 14 kept.
+#
+#   ~/tvtender/backup.sh      one backup now, from anywhere (the installer also makes one before every update)
+#
+# Every night after 3:15 the "backup" container in docker-compose.yml makes one by itself, with this same script
+# (--nightly). If the server was off at that time, it makes one soon after it's back on.
 # Restore: see the README ("Backups").
 #
 # Guide programmes and feed channel lists are skipped: the next guide refresh rebuilds them.
 # Provider passwords in the dump are encrypted with APP_SECRET from .env, which is NOT in the dump:
 # keep a copy of .env somewhere safe, separately.
 set -eu
+umask 077
+self="$0"
 cd "$(dirname "$0")"
 KEEP="${KEEP:-14}"
-mkdir -p backups
-chmod 700 backups
+AT=195 # minutes after midnight: 3:15
 
-f="backups/tvtender-$(date +%Y%m%d-%H%M%S).dump"
-docker compose exec -T db sh -c 'pg_dump -U "$POSTGRES_USER" -d "$POSTGRES_DB" -Fc \
-  --exclude-table-data="\"Program\"" --exclude-table-data="\"EpgChannel\""' > "$f.tmp"
+stamp() { date +%Y-%m-%dT%H:%M:%S%z; }
 
-if [ ! -s "$f.tmp" ]; then
-  echo "$(date -Is) backup FAILED: empty dump" >&2
-  rm -f "$f.tmp"
-  exit 1
-fi
-mv "$f.tmp" "$f"
-chmod 600 "$f"
+dump() { # the database, on stdout: directly in the backup container, through the db container otherwise
+  if [ -n "$inside" ]; then
+    pg_dump -Fc --exclude-table-data='"Program"' --exclude-table-data='"EpgChannel"'
+  else
+    ${DOCKER:-docker} compose exec -T db sh -c 'pg_dump -U "$POSTGRES_USER" -d "$POSTGRES_DB" -Fc \
+      --exclude-table-data="\"Program\"" --exclude-table-data="\"EpgChannel\""'
+  fi
+}
 
-# Keep the newest $KEEP dumps.
-ls -1t backups/tvtender-*.dump | tail -n +$((KEEP + 1)) | while read -r old; do rm -f -- "$old"; done
-echo "$(date -Is) backup OK: $f ($(du -h "$f" | cut -f1))"
+backup() {
+  mkdir -p backups
+  chmod 700 backups
+  f="backups/tvtender-$(date +%Y%m%d-%H%M%S).dump"
+  if ! dump > "$f.tmp" || [ ! -s "$f.tmp" ]; then
+    echo "$(stamp) backup FAILED" >&2
+    rm -f "$f.tmp"
+    return 1
+  fi
+  mv "$f.tmp" "$f"
+  chmod 600 "$f"
+  # The container runs as root: hand the files to whoever owns this script, so they can copy and delete them.
+  if [ -n "$inside" ]; then chown "$(stat -c %u:%g "$script")" backups "$f"; fi
+  # Keep the newest $KEEP dumps.
+  ls -1t backups/tvtender-*.dump | tail -n +$((KEEP + 1)) | while read -r old; do rm -f -- "$old"; done
+  echo "$(stamp) backup OK: $f ($(du -h "$f" | cut -f1))"
+}
+
+# due <hour> <minute>: true when there's no dump from after the last 3:15.
+due() {
+  h="${1#0}"; m="${2#0}"
+  since=$((${h:-0} * 60 + ${m:-0} - AT))
+  [ "$since" -ge 0 ] || since=$((since + 1440))
+  [ -z "$(find backups -maxdepth 1 -name 'tvtender-*.dump' -mmin "-$((since + 1))" 2>/dev/null)" ]
+}
+
+inside=""
+script="$(basename "$self")"
+case "${1:-}" in
+  "") backup ;;
+  --inside) inside=1; backup ;; # one backup now, in the backup container
+  --due) due "$2" "$3" ;;       # for test-backup.sh
+  --nightly)
+    inside=1
+    trap 'exit 0' TERM INT
+    echo "$(stamp) nightly backups on: after 03:15, the newest $KEEP kept"
+    while :; do
+      # Waits first: right after an update the app is still changing the database.
+      sleep 600 & wait $!
+      if due "$(date +%H)" "$(date +%M)"; then backup || true; fi # a failed one is tried again in 10 minutes
+    done ;;
+  *) echo "Unknown option: $1" >&2; exit 2 ;;
+esac

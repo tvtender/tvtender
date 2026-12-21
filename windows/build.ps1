@@ -127,7 +127,7 @@ Remove-Item -Recurse -Force $tmp
 # Service wrapper and our files.
 $here = Join-Path $repo "windows"
 Copy-Item $winsw (Join-Path $dist "TVTender.exe")
-Copy-Item (Join-Path $here "TVTender.xml"), (Join-Path $here "launcher.mjs"), (Join-Path $here "install-service.ps1"), (Join-Path $here "uninstall-service.ps1"), (Join-Path $here "restore.ps1") $dist
+Copy-Item (Join-Path $here "TVTender.xml"), (Join-Path $here "launcher.mjs"), (Join-Path $here "client-ip.mjs"), (Join-Path $here "install-service.ps1"), (Join-Path $here "uninstall-service.ps1"), (Join-Path $here "restore.ps1"), (Join-Path $here "reset-password.ps1") $dist
 Copy-Item (Join-Path $repo "LICENSE") $dist
 Set-Content -Encoding ascii (Join-Path $dist "VERSION") $Version
 Set-Content -Encoding ascii (Join-Path $dist "COMMIT") $commit

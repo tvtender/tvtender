@@ -9,7 +9,7 @@ service, so it starts with the PC, even when nobody is signed in.
 > [open an issue](https://github.com/tvtender/tvtender/issues) so we can fix it.
 
 **Contents:** [What you need](#what-you-need) · [Install](#install) · [Give the PC a fixed address](#give-the-pc-a-fixed-address) ·
-[TVs in other homes](#tvs-in-other-homes) · [Updating](#updating) · [Backups](#backups) ·
+[TVs in other homes](#tvs-in-other-homes) · [Updating](#updating) · [Backups](#backups) · [Forgot your password](#forgot-your-password) ·
 [Settings file](#the-settings-file) · [Uninstalling](#uninstalling) · [Problems](#problems)
 
 ## What you need
@@ -114,7 +114,8 @@ TV apps can't sign in through it. TV Tender has its own logins.
 Admin → **Settings → Updates** tells you when there's a new version: click **Check for updates**, or turn on the
 monthly check. To update, click **Download TV Tender <version> for Windows** there (or get the setup from the
 [latest release](https://github.com/tvtender/tvtender/releases/latest)) and run it. It stops TV Tender, replaces
-the program, keeps all your data and settings, and starts it again in about a minute.
+the program, keeps all your data and settings, and starts it again in about a minute. When the new version changes
+the database, it makes a [backup](#backups) first.
 
 ## Backups
 
@@ -143,6 +144,18 @@ Admin → EPG → **Refresh now** to rebuild the guide.
 folder there, and run the restore command with that backup. It picks up the old PC's keys from `config.json`, so
 provider passwords keep working. Give the new PC [a fixed address](#give-the-pc-a-fixed-address), the same one as
 the old PC if you can, so the TVs don't need changing.
+
+## Forgot your password
+
+In an administrator PowerShell window, see which accounts can sign in, then give yours a new password:
+
+```powershell
+powershell -ExecutionPolicy Bypass -File "C:\Program Files\TV Tender\reset-password.ps1"
+powershell -ExecutionPolicy Bypass -File "C:\Program Files\TV Tender\reset-password.ps1" you@example.com
+```
+
+It prints the new password once and signs that account out everywhere. If sign-in then says there were too many
+tries, wait 15 minutes.
 
 ## The settings file
 

@@ -136,6 +136,8 @@ fetch docker-compose.yml
 fetch applier.sh
 fetch backup.sh
 chmod 700 backup.sh
+mkdir -p backups # before Docker makes it, as root, for the backup container
+chmod 700 backups
 chmod 644 applier.sh # runs in the applier container, never on this machine
 
 # 3. The setup: two questions, then checks -----------------------------------------------------------------
@@ -369,6 +371,18 @@ port=$(env_get PORT); port="${port:-3100}"
 public=$(env_get PUBLIC_URL)
 lan=$(main_ip)
 
+# An update can change the database, and there's no way back without a copy from before it.
+if [ -z "${TVTENDER_SKIP_BACKUP:-}" ] && [ -n "$($DOCKER compose ps -q --status running db 2>/dev/null || true)" ]; then
+  printf 'Backing up first… '
+  if DOCKER="$DOCKER" ./backup.sh > .backup.log 2>&1; then
+    say "✓ ($DIR/$(sed -n 's/.*backup OK: \([^ ]*\).*/\1/p' .backup.log))"; rm -f .backup.log
+  else
+    say "✗"; cat .backup.log; rm -f .backup.log
+    die "The backup didn't work, so nothing was updated: TV Tender keeps running as it was. Is the disk full?
+  To update without a backup: run this again with TVTENDER_SKIP_BACKUP=1 in front of 'sh'."
+  fi
+fi
+
 [ -n "${TVTENDER_SKIP_PULL:-}" ] || $DOCKER compose pull --quiet
 # A proxy the new setup doesn't use (after --reconfigure) is stopped and removed; up starts the rest.
 for p in http https; do
@@ -530,5 +544,5 @@ if [ -n "$asking" ]; then
   say "Guide: $GUIDE#$anchor"
 else
   say ""
-  say "Back up $DIR/.env somewhere safe. Nightly backups: see backup.sh. Update any time by running this installer again."
+  say "Keep a copy of $DIR/.env somewhere safe: the nightly backups in $DIR/backups need it. Update any time by running this installer again."
 fi

@@ -1,6 +1,7 @@
 // Background channel-sync scheduler. Loaded once at server start from instrumentation.ts.
 import { pruneActivity } from "./lib/activity";
 import { evaluateAlerts } from "./lib/alerts";
+import { runDueCleanup } from "./lib/cleanup";
 import { db } from "./lib/db";
 import { runDueGuides } from "./lib/epg/refresh";
 import { loadGuideSettings } from "./lib/guide-settings";
@@ -29,6 +30,7 @@ if (process.env.NEXT_PHASE !== "phase-production-build" && process.env.DISABLE_S
       await runDueChecks();
       await runDueGuides();
       await pruneActivity();
+      await runDueCleanup();
       await evaluateAlerts();
       await runDueUpdateCheck(); // only when an admin turned on the monthly check
     } catch (err) {

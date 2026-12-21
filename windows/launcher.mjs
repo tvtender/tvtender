@@ -11,7 +11,7 @@ import { randomBytes } from "node:crypto";
 import { createSocket } from "node:dgram";
 import { copyFileSync, existsSync, mkdirSync, readdirSync, readFileSync, renameSync, rmSync, statSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
-import { fileURLToPath } from "node:url";
+import { fileURLToPath, pathToFileURL } from "node:url";
 
 const ROOT = dirname(fileURLToPath(import.meta.url));
 const DATA = process.env.TVT_DATA || join(ROOT, "data");
@@ -91,6 +91,13 @@ function backup() {
 
 // `node launcher.mjs --backup`: one backup now (Postgres must be running, that is the service), then exit.
 if (process.argv.includes("--backup")) process.exit((await backup()) ? 0 : 1);
+
+// `node launcher.mjs --reset-password [email]`: a new password for someone locked out (reset-password.ps1).
+if (process.argv.includes("--reset-password")) {
+  const email = process.argv[process.argv.indexOf("--reset-password") + 1];
+  const r = spawnSync(NODE, [join(APP, "scripts", "reset-password.mjs"), ...(email ? [email] : [])], { env: { ...process.env, DATABASE_URL }, cwd: APP, stdio: "inherit", windowsHide: true });
+  process.exit(r.status ?? 1);
+}
 
 // --- Postgres ---
 // The app's SQL writes now() into timestamp-without-time-zone columns and compares them with UTC
@@ -218,6 +225,12 @@ const stamp = migrations[migrations.length - 1] || "";
 const STAMP_FILE = join(DATA, "migrated.txt");
 const applied = existsSync(STAMP_FILE) ? readFileSync(STAMP_FILE, "utf8").trim() : "";
 if (applied !== stamp) {
+  // There's no way back from a database change without a copy from before it. A failed backup is logged but doesn't
+  // stop the start: nobody is watching a service, and the TVs would be off. The nightly ones are still there.
+  if (hasDb) {
+    log("backing up before the database changes");
+    await backup();
+  }
   log("applying database migrations");
   run(NODE, [join(ROOT, "prisma-cli", "node_modules", "prisma", "build", "index.js"), "migrate", "deploy", "--schema", join(APP, "prisma", "schema.prisma")], { env: appEnv });
   writeFileSync(STAMP_FILE, stamp + "\n");
@@ -236,7 +249,7 @@ let app = null;
 let stopping = false;
 const startApp = () => {
   log(`starting app on :${cfg.port}`);
-  app = spawn(NODE, [join(APP, "server.js")], { env: appEnv, cwd: APP, stdio: "inherit", windowsHide: true });
+  app = spawn(NODE, ["--import", pathToFileURL(join(ROOT, "client-ip.mjs")).href, join(APP, "server.js")], { env: appEnv, cwd: APP, stdio: "inherit", windowsHide: true });
   app.on("exit", (code) => {
     app = null;
     if (stopping) return;

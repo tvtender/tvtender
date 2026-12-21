@@ -26,6 +26,8 @@ jobs:
 
       - name: Applier request checks
         run: sh install/test-applier.sh
+      - name: Backup script checks
+        run: sh install/test-backup.sh
 
       - name: Install on a home network (no questions, http on port 3100)
         run: TVTENDER_DIR=$HOME/tv-http sh install/install.sh | tee http.log
@@ -51,11 +53,59 @@ jobs:
           $HOME/tv-http/backup.sh
           ls -l $HOME/tv-http/backups/tvtender-*.dump
           test -s "$(ls -1t $HOME/tv-http/backups/tvtender-*.dump | head -n 1)"
+      - name: Nightly backups (the backup container)
+        run: |
+          set -eu
+          cd $HOME/tv-http
+          docker compose logs backup | grep -q "nightly backups on"
+          test "$(docker inspect -f '{{.State.Status}} {{.RestartCount}}' "$(docker compose ps -q backup)")" = "running 0"
+          rm -f backups/*.dump
+          docker compose exec -T backup sh /tvtender/backup.sh --inside
+          f=$(ls -1t backups/tvtender-*.dump | head -n 1)
+          # Ours to read and delete, although the container is root; and it can't see .env.
+          test "$(stat -c %U:%a "$f")" = "$(id -un):600"
+          if docker compose exec -T backup sh -c 'ls /tvtender/.env' 2>/dev/null; then echo "backup container sees .env"; exit 1; fi
+          # The README's restore works with it.
+          docker compose exec -T db sh -c 'createdb -U "$POSTGRES_USER" restored'
+          docker compose exec -T db sh -c 'pg_restore -U "$POSTGRES_USER" -d restored --no-owner --exit-on-error' < "$f"
+          test "$(docker compose exec -T db sh -c 'psql -U "$POSTGRES_USER" -d restored -tAc "select count(*) from \"SetupCode\""')" = 1
+          docker compose exec -T db sh -c 'dropdb -U "$POSTGRES_USER" restored'
+      - name: Forgotten password
+        run: |
+          set -eu
+          cd $HOME/tv-http
+          reset() { docker compose exec -T app node scripts/reset-password.mjs "$@"; }
+          reset | grep -q "Nobody can sign in yet"
+          docker compose exec -T db sh -c 'psql -U "$POSTGRES_USER" -d "$POSTGRES_DB" -q' <<'SQL'
+          INSERT INTO "User" (id, email, "passwordHash", role, "updatedAt") VALUES ('t1', 'admin@test.local', 'x', 'ADMIN', now());
+          INSERT INTO "Session" (id, "tokenHash", "userId", "expiresAt") VALUES ('s1', 'x', 't1', now() + interval '1 day');
+          SQL
+          reset | grep -q "admin@test.local (admin)"
+          if reset nobody@test.local; then echo "reset an unknown account"; exit 1; fi
+          reset Admin@Test.local | tee reset.txt
+          pw=$(sed -n 's/^    \([a-z0-9-]*\)$/\1/p' reset.txt); test -n "$pw"
+          hash=$(docker compose exec -T db sh -c 'psql -U "$POSTGRES_USER" -d "$POSTGRES_DB" -tAc "select \"passwordHash\" from \"User\" where id='"'t1'"'"')
+          docker compose exec -T app node -e 'require("bcryptjs").compare(process.argv[1], process.argv[2]).then((ok) => process.exit(ok ? 0 : 1))' "$pw" "$hash"
+          test "$(docker compose exec -T db sh -c 'psql -U "$POSTGRES_USER" -d "$POSTGRES_DB" -tAc "select count(*) from \"Session\""')" = 0
+          docker compose exec -T db sh -c 'psql -U "$POSTGRES_USER" -d "$POSTGRES_DB" -qc "delete from \"User\""'
       - name: Re-run = update, keeps secrets
         run: |
           set -eu
           before=$(sha256sum $HOME/tv-http/.env)
+          dumps=$(ls $HOME/tv-http/backups/*.dump | wc -l)
+          # Without a working backup nothing is updated.
+          mkdir fake
+          printf '#!/bin/sh\ncase "$*" in *pg_dump*) echo "no space left" >&2; exit 1 ;; esac\nexec %s "$@"\n' "$(command -v docker)" > fake/docker
+          chmod +x fake/docker
+          app=$(cd $HOME/tv-http && docker compose ps -q app)
+          if PATH="$PWD/fake:$PATH" DOMAIN= TVTENDER_DIR=$HOME/tv-http sh install/install.sh > nobackup.log 2>&1; then cat nobackup.log; exit 1; fi
+          cat nobackup.log
+          grep -q "nothing was updated" nobackup.log
+          test "$app" = "$(cd $HOME/tv-http && docker compose ps -q --status running app)"
+          test "$(ls $HOME/tv-http/backups | wc -l)" = "$dumps"
           DOMAIN= TVTENDER_DIR=$HOME/tv-http sh install/install.sh | tee rerun.log
+          grep -q "Backing up first… ✓" rerun.log
+          test "$(ls $HOME/tv-http/backups/*.dump | wc -l)" = $((dumps + 1))
           grep -q "Keeping the existing .env" rerun.log
           test "$before" = "$(sha256sum $HOME/tv-http/.env)"
       - name: Applier (Settings → Network)

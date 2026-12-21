@@ -55,11 +55,24 @@ try {
   & powershell.exe -NoProfile -ExecutionPolicy Bypass -File (Join-Path $app "restore.ps1") $dump 2>&1 | Write-Host
   Check "restore of last night's backup works, then TV Tender answers" { $LASTEXITCODE -eq 0 -and (Healthy) -and (Get-Content "$data\restore-result.txt" -Raw).Trim() -eq "OK" }
   Check "restore left nothing behind" { -not (Test-Path "$data\restore.dump") -and -not (Test-Path "$data\restore-secret.txt") }
+  # Wrong setup codes from "different" addresses: the header is ours to set, so the 21st try is still counted.
+  $last = 0
+  foreach ($i in 1..21) {
+    $r = Invoke-WebRequest -UseBasicParsing "http://127.0.0.1:3100/player_api.php?username=nobody&password=x" -Headers @{ "X-Real-IP" = "10.9.8.$i" } -SkipHttpErrorCheck
+    $last = $r.StatusCode
+  }
+  Check "a made-up X-Real-IP doesn't get around the login limit ($last)" { $last -eq 429 }
+  $reset = & powershell.exe -NoProfile -ExecutionPolicy Bypass -File (Join-Path $app "reset-password.ps1") 2>&1 | Out-String
+  Check "reset-password.ps1 reaches the database" { $reset -match "Nobody can sign in yet" }
   Check "Postgres only on this PC" { -not (Get-NetTCPConnection -State Listen -LocalPort (Get-Content "$data\config.json" -Raw | ConvertFrom-Json).pgPort | Where-Object { $_.LocalAddress -notin "127.0.0.1", "::1" }) }
 
   Write-Host "`n== Same setup again (an update)"
+  # As if this version changed the database: a backup comes first.
+  Set-Content -Encoding ascii "$data\migrated.txt" "older"
+  $dumps = (Get-ChildItem "$data\backups" -Filter "tvtender-*.dump").Count
   Install (Join-Path $logs "setup-2.log")
   Check "health answers after the update" { Healthy }
+  Check "a backup was made before the update" { (Get-ChildItem "$data\backups" -Filter "tvtender-*.dump").Count -eq $dumps + 1 }
   Check "data kept: same secrets" { (Get-Content "$data\config.json" -Raw | ConvertFrom-Json).appSecret -eq $c.appSecret }
   # Until the first admin exists, every start makes a new setup code (the old one stops working).
   Check "a current setup code after the update" { (CodeOf) -match '^[A-Z0-9]{4}-[A-Z0-9]{4}$' }

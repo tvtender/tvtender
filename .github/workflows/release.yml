@@ -43,6 +43,7 @@ jobs:
           sh -n install/backup.sh
           sh -n install/applier.sh
           sh install/test-applier.sh
+          sh install/test-backup.sh
           POSTGRES_PASSWORD=x APP_SECRET=x docker compose -f install/docker-compose.yml --profile http --profile https config -q
       - uses: docker/setup-qemu-action@v4
       - uses: docker/setup-buildx-action@v4
