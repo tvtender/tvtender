@@ -1,7 +1,7 @@
 import { decryptSecret } from "./crypto";
 import { recordPlay } from "./activity";
 import { checkStreamsAfterPlay } from "./streams";
-import { authenticatePlayer, noStore, playerChannelWhere, providerStreamUrl } from "./player";
+import { authenticatePlayer, loginProblemResponse, noStore, playerChannelWhere, providerStreamUrl } from "./player";
 import { channelForTvId } from "./tv-ids";
 import { vodPlayLabel } from "./vod";
 
@@ -19,7 +19,7 @@ export async function redirectToProvider(
 ) {
   // Next.js has already URL-decoded the dynamic segments.
   const ctx = await authenticatePlayer(req, username, password);
-  if (!ctx) return new Response("Invalid login", noStore({ status: 401 }));
+  if (typeof ctx === "string") return loginProblemResponse(ctx);
 
   const m = /^(\d+)(?:\.(ts|m3u8))?$/.exec(file);
   if (!m) return new Response("Not found", noStore({ status: 404 }));
@@ -56,7 +56,7 @@ export async function redirectToProvider(
  */
 export async function redirectToVod(req: Request, kind: "movie" | "series", username: string, password: string, file: string) {
   const ctx = await authenticatePlayer(req, username, password);
-  if (!ctx) return new Response("Invalid login", noStore({ status: 401 }));
+  if (typeof ctx === "string") return loginProblemResponse(ctx);
 
   const m = /^(\d+)(?:\.([a-z0-9]{1,8}))?$/i.exec(file);
   if (!m) return new Response("Not found", noStore({ status: 404 }));

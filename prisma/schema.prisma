@@ -124,6 +124,10 @@ model Source {
   lastCheckedAt     DateTime?
   /// Last connection/sync error shown in the admin UI; cleared on success.
   lastError         String?
+  /// Set while the provider's channel list is suddenly much shorter than the stored one: since when, and the
+  /// numbers. The stored channels are kept meanwhile (see checkListSize in src/lib/sync.ts).
+  shortListAt       DateTime?
+  shortListDetail   String?
   /// When true, categories that first appear in a sync start hidden (keeps a curated list curated).
   hideNewCategories Boolean    @default(false)
   /// When true, categories that first appear in a sync are not imported (implies hidden).

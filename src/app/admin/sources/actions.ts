@@ -219,6 +219,17 @@ export async function syncSourceAction(formData: FormData) {
   tabRedirect(id, String(formData.get("tab") ?? ""), "sync", null);
 }
 
+/** "Use the new list": the provider really did drop most of its channels. */
+export async function acceptShortList(formData: FormData) {
+  const admin = await requireAdmin();
+  const id = String(formData.get("id") ?? "");
+  startChannelSync(id, false, true);
+  await audit(admin.userId, "source.accept_short_list", id);
+  await new Promise((r) => setTimeout(r, 400)); // as above: the page then shows it running
+  revalidatePath(`/admin/sources/${id}`);
+  tabRedirect(id, String(formData.get("tab") ?? ""), "sync", null);
+}
+
 export async function deleteSource(formData: FormData) {
   const admin = await requireAdmin();
   const id = String(formData.get("id") ?? "");

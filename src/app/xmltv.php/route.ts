@@ -5,7 +5,7 @@ import { decryptSecret } from "@/lib/crypto";
 import { db } from "@/lib/db";
 import { hasStoredGuide, xmltvResponse } from "@/lib/epg/serve";
 import { recordDownload } from "@/lib/activity";
-import { authenticatePlayer, noStore, playerChannelWhere } from "@/lib/player";
+import { authenticatePlayer, loginProblemResponse, noStore, playerChannelWhere } from "@/lib/player";
 import { bestBaseUrl } from "@/lib/xtream";
 
 export const dynamic = "force-dynamic";
@@ -13,7 +13,7 @@ export const dynamic = "force-dynamic";
 export async function GET(req: Request) {
   const params = new URL(req.url).searchParams;
   const ctx = await authenticatePlayer(req, params.get("username"), params.get("password"));
-  if (!ctx) return new Response("Invalid login", noStore({ status: 401 }));
+  if (typeof ctx === "string") return loginProblemResponse(ctx);
   recordDownload(req, ctx.login.id, "GUIDE");
 
   if (await hasStoredGuide(ctx.source.id)) return xmltvResponse(ctx.source.id, noStore(), ctx.source.preferFreeLogos, playerChannelWhere(ctx), params.get("tidy") === "1");

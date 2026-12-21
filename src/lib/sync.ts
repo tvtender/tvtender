@@ -13,7 +13,7 @@ import { PlaylistError, readPlaylist, streamIdFor, type PlaylistEntry } from "./
 import {
   getAccountInfo,
   getLiveCategories,
-  streamLiveStreams,
+  withLiveStreams,
   USER_AGENT,
   XtreamError,
   type SourceWithUrls,
@@ -23,6 +23,8 @@ import {
 const BATCH = 1000;
 const RESYNC_AFTER_MS = 12 * 3_600_000;
 const STALE_RUN_MS = 30 * 60_000;
+/** A much shorter list is believed after this long: the provider has really dropped the channels. */
+const SHORT_LIST_MS = 3 * 86_400_000;
 const CHECK_AFTER_MS = 60 * 60_000; // light account check for Xtream sources between full syncs
 
 // One sync per source at a time inside this process. The app runs as a single container.
@@ -37,7 +39,7 @@ export function isSyncRunning(sourceId: string) {
 async function loadSource(sourceId: string) {
   return db.source.findUniqueOrThrow({
     where: { id: sourceId },
-    select: { id: true, type: true, username: true, passwordEnc: true, playlistUrlEnc: true, vodEnabled: true, urls: true },
+    select: { id: true, type: true, username: true, passwordEnc: true, playlistUrlEnc: true, vodEnabled: true, shortListAt: true, skipNewCategories: true, urls: true },
   });
 }
 
@@ -105,6 +107,30 @@ export async function testSource(sourceId: string) {
     await db.source.update({ where: { id: sourceId }, data: { lastError: message, lastCheckedAt: new Date() } });
     return { ok: false as const, message };
   }
+}
+
+// ---------- A list that is suddenly much shorter ----------
+
+/**
+ * The provider answered with far fewer channels (or categories) than are stored. That is more often a hiccup on
+ * its side than a real change, and dropping channels loses the admin's work on them (names, numbers, guide fixes,
+ * hidden categories), so the sync stops before writing anything.
+ */
+class ShortListError extends Error {}
+
+const LIST_MIN = 5; // smaller lists change too much to tell
+
+function checkListSize(what: "channels" | "categories", listed: number, stored: number) {
+  if (listed > 0 ? stored >= LIST_MIN && listed * 2 < stored : stored > 0) {
+    throw new ShortListError(`The provider listed only ${listed.toLocaleString()} ${what} instead of ${stored.toLocaleString()}.`);
+  }
+}
+
+/** The provider ids of categories that are stored, and whether a category's channels are not imported. */
+async function storedCategories(sourceId: string, skipNew: boolean) {
+  const rows = await db.category.findMany({ where: { sourceId }, select: { extId: true, skipped: true } });
+  const known = new Map(rows.map((c) => [c.extId, c.skipped]));
+  return { count: rows.length, notImported: (ext: string) => known.get(ext) ?? skipNew };
 }
 
 // ---------- Shared writes ----------
@@ -320,7 +346,8 @@ async function relinkChannels(sourceId: string, startedAt: Date, created: Set<nu
 
 async function syncXtream(
   sourceId: string,
-  source: SourceWithUrls & { vodEnabled: boolean },
+  source: SourceWithUrls & { vodEnabled: boolean; skipNewCategories: boolean },
+  acceptShort: boolean,
   progress: (n: number) => Promise<void>,
 ): Promise<SyncResult> {
   const { result: info } = await getAccountInfo(source);
@@ -340,74 +367,95 @@ async function syncXtream(
     seenCats.add(ext);
     catRows.push({ ext, name: String(c.category_name ?? ext).slice(0, 300), order: i });
   });
-  const { catIdByExt, skipped: skippedCats } = await upsertCategories(sourceId, catRows);
+  const known = await storedCategories(sourceId, source.skipNewCategories);
+  if (!acceptShort) checkListSize("categories", catRows.length, known.count);
   // Film and series categories only while the playlist has them on (a short list each, hidden until shown).
   const vod: VodSyncResult = source.vodEnabled ? await syncVodCategories(sourceId, source) : { kinds: [], problems: [] };
-  const counter = categoryCounter();
-  let skipped = 0;
-
-  // Channels: streamed, deduped by stream_id, upserted 1000 at a time.
-  const ids = await loadIdState(sourceId);
-  const seenStreams = new Set<number>();
-  let batch: ChannelRow[] = [];
-  let written = 0;
-  let position = 0;
-  const flush = async () => {
-    await upsertChannels(sourceId, batch, ids);
-    written += batch.length;
-    batch = [];
-    await progress(written);
-  };
-
-  await streamLiveStreams(source, async (s: XtreamLiveStream) => {
-    const id = Number(s.stream_id);
-    if (!Number.isSafeInteger(id) || id <= 0 || id > 2_147_483_647 || seenStreams.has(id)) return;
-    seenStreams.add(id);
-    const ext = s.category_id ?? s.category_ids?.[0];
-    const categoryId = ext != null ? (catIdByExt.get(String(ext)) ?? null) : null;
-    counter.add(categoryId);
-    if (categoryId && skippedCats.has(categoryId)) {
-      skipped++;
-      position++;
-      return;
+  return withLiveStreams(source, async (read) => {
+    if (!acceptShort) {
+      // Counted before anything is written, so a short list changes nothing.
+      const stored = await db.channel.count({ where: { sourceId } });
+      let listed = 0;
+      if (stored >= LIST_MIN) {
+        await read((s) => {
+          const ext = s.category_id ?? s.category_ids?.[0];
+          if (ext == null || !known.notImported(String(ext))) listed++;
+        });
+        checkListSize("channels", listed, stored);
+      }
     }
-    const d = Number(s.tv_archive_duration);
-    batch.push({
-      categoryId,
-      streamId: id,
-      name: String(s.name ?? `Channel ${s.stream_id}`).slice(0, 300),
-      logo: s.stream_icon ? String(s.stream_icon).slice(0, 1000) : null,
-      epg: s.epg_channel_id ? String(s.epg_channel_id).slice(0, 300) : null,
-      order: Number.isFinite(Number(s.num)) ? Number(s.num) : position,
-      archive: String(s.tv_archive ?? "0") === "1",
-      archiveDays: Number.isFinite(d) && d > 0 ? Math.trunc(d) : null,
-      streamUrlEnc: null,
+    const { catIdByExt, skipped: skippedCats } = await upsertCategories(sourceId, catRows);
+    const counter = categoryCounter();
+    let skipped = 0;
+
+    // Channels: streamed, deduped by stream_id, upserted 1000 at a time.
+    const ids = await loadIdState(sourceId);
+    const seenStreams = new Set<number>();
+    let batch: ChannelRow[] = [];
+    let written = 0;
+    let position = 0;
+    const flush = async () => {
+      await upsertChannels(sourceId, batch, ids);
+      written += batch.length;
+      batch = [];
+      await progress(written);
+    };
+
+    await read(async (s: XtreamLiveStream) => {
+      const id = Number(s.stream_id);
+      if (!Number.isSafeInteger(id) || id <= 0 || id > 2_147_483_647 || seenStreams.has(id)) return;
+      seenStreams.add(id);
+      const ext = s.category_id ?? s.category_ids?.[0];
+      const categoryId = ext != null ? (catIdByExt.get(String(ext)) ?? null) : null;
+      counter.add(categoryId);
+      if (categoryId && skippedCats.has(categoryId)) {
+        skipped++;
+        position++;
+        return;
+      }
+      const d = Number(s.tv_archive_duration);
+      batch.push({
+        categoryId,
+        streamId: id,
+        name: String(s.name ?? `Channel ${s.stream_id}`).slice(0, 300),
+        logo: s.stream_icon ? String(s.stream_icon).slice(0, 1000) : null,
+        epg: s.epg_channel_id ? String(s.epg_channel_id).slice(0, 300) : null,
+        order: Number.isFinite(Number(s.num)) ? Number(s.num) : position,
+        archive: String(s.tv_archive ?? "0") === "1",
+        archiveDays: Number.isFinite(d) && d > 0 ? Math.trunc(d) : null,
+        streamUrlEnc: null,
+      });
+      position++;
+      if (batch.length >= BATCH) await flush();
     });
-    position++;
-    if (batch.length >= BATCH) await flush();
+    await flush();
+    await counter.save(sourceId);
+    return { channels: written, categories: catRows.length, skipped, created: ids.created, vod };
   });
-  await flush();
-  await counter.save(sourceId);
-  return { channels: written, categories: catRows.length, skipped, created: ids.created, vod };
 }
 
 // ---------- M3U ----------
 
 async function syncPlaylist(
   sourceId: string,
-  playlistUrlEnc: string | null,
+  source: { playlistUrlEnc: string | null; skipNewCategories: boolean },
+  acceptShort: boolean,
   progress: (n: number) => Promise<void>,
 ): Promise<SyncResult> {
   const dir = await mkdtemp(join(tmpdir(), "m3u-"));
   try {
-    const path = await downloadPlaylist(playlistUrlEnc, dir);
+    const path = await downloadPlaylist(source.playlistUrlEnc, dir);
 
-    // Pass 1: groups become categories, in playlist order.
+    // Pass 1: groups become categories, in playlist order. Also counts, so a short list changes nothing.
     const groups = new Map<string, number>();
+    const known = await storedCategories(sourceId, source.skipNewCategories);
+    let listed = 0;
     await readPlaylist(path, async (e) => {
       const g = e.group ?? "Ungrouped";
       if (!groups.has(g)) groups.set(g, groups.size);
+      if (!known.notImported(g)) listed++;
     });
+    if (!acceptShort) checkListSize("channels", listed, await db.channel.count({ where: { sourceId } }));
     const { catIdByExt, skipped: skippedCats } = await upsertCategories(
       sourceId,
       [...groups].map(([name, order]) => ({ ext: name, name, order })),
@@ -481,12 +529,20 @@ async function syncPlaylist(
 // ---------- Sync entry points ----------
 
 /**
- * Full channel sync. Channels and categories missing from a successful sync are deleted.
+ * Full channel sync. Channels and categories missing from a successful sync are deleted, unless most of them are
+ * missing: then nothing changes until the list is back, an admin accepts it (`acceptShort`), or it stayed that way
+ * for SHORT_LIST_MS.
  */
-export async function syncChannels(sourceId: string): Promise<void> {
+export async function syncChannels(sourceId: string, acceptShort = false): Promise<void> {
   if (running.has(sourceId)) return;
   running.add(sourceId);
-  const log = await db.syncLog.create({ data: { sourceId, type: "CHANNELS" } });
+  let log: { id: string };
+  try {
+    log = await db.syncLog.create({ data: { sourceId, type: "CHANNELS" } });
+  } catch (err) {
+    running.delete(sourceId); // or this playlist would count as syncing until the next restart
+    throw err;
+  }
   const startedAt = new Date(Date.now() - 1000); // anything not re-seen after this gets removed
   const t0 = Date.now();
   const progress = (n: number) =>
@@ -494,7 +550,8 @@ export async function syncChannels(sourceId: string): Promise<void> {
 
   try {
     const source = await loadSource(sourceId);
-    const r = source.type === "M3U" ? await syncPlaylist(sourceId, source.playlistUrlEnc, progress) : await syncXtream(sourceId, source, progress);
+    const accept = acceptShort || (source.shortListAt != null && Date.now() - source.shortListAt.getTime() > SHORT_LIST_MS);
+    const r = source.type === "M3U" ? await syncPlaylist(sourceId, source, accept, progress) : await syncXtream(sourceId, source, accept, progress);
 
     // Channels the provider re-id'd keep their row and player id; then remove what it no longer lists
     // (only after a complete, successful download).
@@ -542,12 +599,17 @@ export async function syncChannels(sourceId: string): Promise<void> {
         },
       }),
       // New or renamed channels need matching: ask for a guide refresh.
-      db.source.update({ where: { id: sourceId }, data: { lastSyncAt: new Date(), lastCheckedAt: new Date(), lastError: null, guideRequestedAt: new Date() } }),
+      db.source.update({ where: { id: sourceId }, data: { lastSyncAt: new Date(), lastCheckedAt: new Date(), lastError: null, shortListAt: null, shortListDetail: null, guideRequestedAt: new Date() } }),
     ]);
   } catch (err) {
-    const message = errorMessage(err);
+    const short = err instanceof ShortListError;
+    const message = errorMessage(err) + (short ? " The channels already here were kept." : "");
     await db.syncLog.update({ where: { id: log.id }, data: { status: "ERROR", finishedAt: new Date(), message } });
-    await db.source.update({ where: { id: sourceId }, data: { lastError: message, lastCheckedAt: new Date() } }).catch(() => {});
+    if (short) {
+      // The login works, so this isn't the playlist's "last error": it has its own notice and alert.
+      await db.source.updateMany({ where: { id: sourceId, shortListAt: null }, data: { shortListAt: new Date() } });
+      await db.source.update({ where: { id: sourceId }, data: { shortListDetail: errorMessage(err), lastError: null, lastCheckedAt: new Date() } });
+    } else await db.source.update({ where: { id: sourceId }, data: { lastError: message, lastCheckedAt: new Date() } }).catch(() => {});
     console.error(`[sync] source ${sourceId} failed: ${message}`);
   } finally {
     running.delete(sourceId);
@@ -559,12 +621,12 @@ export async function syncChannels(sourceId: string): Promise<void> {
  * Starts a sync without waiting for it (used by "Sync now" buttons). With `afterRunning`, a sync that
  * is already running is followed by another one (its category choices may be out of date).
  */
-export function startChannelSync(sourceId: string, afterRunning = false) {
+export function startChannelSync(sourceId: string, afterRunning = false, acceptShort = false) {
   if (afterRunning && running.has(sourceId)) {
     again.add(sourceId);
     return;
   }
-  void syncChannels(sourceId).catch((err) => console.error("[sync]", err));
+  void syncChannels(sourceId, acceptShort).catch((err) => console.error("[sync]", err));
 }
 
 /** Runs due syncs one after another. Called on a timer from instrumentation.ts. */

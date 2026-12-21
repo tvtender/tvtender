@@ -1654,6 +1654,58 @@ export async function runChecks({ base: B, provider: PROV, shotsDir: SHOTS, chan
   });
 
   // ---------- Alerts ----------
+  await step("One TV's wrong password doesn't shut out the others; a paused playlist says try later", async () => {
+    const api = (user, pass) => fetch(`${B}/player_api.php?username=${user}&password=${pass}`);
+    let last;
+    for (let i = 0; i < 21; i++) last = await api("oldtv", "wrong");
+    expect(last.status === 429, `21st wrong try -> ${last.status}`);
+    const good = await api(living.username, living.password);
+    expect(good.status === 200 && (await good.json()).user_info.auth === 1, "another TV's wrong password shut this one out");
+    const setEnabled = async (on) => {
+      await page.goto(`${B}/admin/sources/${alice}/settings`);
+      await page.locator('input[name="enabled"]').setChecked(on);
+      await Promise.all([page.waitForURL(/ok=saved/), page.locator("form", { has: page.locator('input[name="enabled"]') }).getByRole("button", { name: "Save" }).click()]);
+    };
+    await setEnabled(false);
+    try {
+      const paused = await api(living.username, living.password);
+      expect(paused.status === 503, `paused playlist -> ${paused.status}`);
+      const play = await tvPlay(`/live/${living.username}/${living.password}/100.ts`);
+      expect(play.status() === 503, `play on a paused playlist -> ${play.status()}`);
+      const wrong = await api(living.username, "wrong");
+      expect(wrong.status === 200 && (await wrong.json()).user_info.auth === 0, "a wrong password learned that the playlist is paused");
+    } finally {
+      await setEnabled(true);
+    }
+    return "429 for the TV with the wrong password only; 503 while paused";
+  });
+  await step("A provider that suddenly lists far fewer channels: nothing is dropped, a notice and an alert say so", async () => {
+    const names = async () => (await tvJson("get_live_streams")).map((s) => s.name).sort().join("|");
+    const before = await names();
+    const sync = async () => {
+      await page.goto(`${B}/admin/sources/${alice}`);
+      await page.click('button:has-text("Sync channels now")');
+    };
+    const shortNotice = () => page.locator(".msgbar", { hasText: "Much shorter channel list" });
+    await fetch(`${PROV}/__short?on=1`);
+    try {
+      await sync();
+      await until(async () => { await page.goto(`${B}/admin/sources/${alice}`); return (await shortNotice().count()) === 1; }, "no notice about the short list", 30_000);
+      expect(/listed only 3 channels instead of 9/.test(await innerTextOf(shortNotice())), await innerTextOf(shortNotice()));
+      await shot("09c-short-list");
+      expect((await names()) === before, `the TV's channels changed: ${await names()}`);
+      await page.goto(`${B}/admin/alerts`);
+      await Promise.all([page.waitForURL(/ok=checked/), page.click('button:has-text("Check now")')]);
+      expect(/Alice provider \(.+\) sent a much shorter channel list/.test(await innerTextOf(page.locator("main"))), "no alert about the short list");
+      await shot("09d-alert-short-list");
+    } finally {
+      await fetch(`${PROV}/__short?on=0`);
+    }
+    await sync();
+    await until(async () => { await page.goto(`${B}/admin/sources/${alice}`); return (await shortNotice().count()) === 0; }, "the notice stayed after the full list came back", 30_000);
+    expect((await names()) === before, "the TV's channels changed after the full list came back");
+    return "3 of 9 listed: all kept, hidden category still hidden; full list back clears it";
+  });
   await step("Alerts: change idle days, save, check now", async () => {
     await page.goto(`${B}/admin/settings#alerts`);
     await page.fill('input[name="idleDays"]', "5");
@@ -2126,6 +2178,24 @@ export async function runChecks({ base: B, provider: PROV, shotsDir: SHOTS, chan
     const api = await (await admin.request.get(`${B}/player_api.php?username=${living.username}&password=${living.password}`)).json().catch(() => ({}));
     expect(Number(api.user_info?.auth ?? 0) !== 1, "deleted player still works");
     return n;
+  });
+  await step("Use the new list: a much shorter list is taken when the admin says it's real", async () => {
+    // Last, because it really drops channels.
+    const count = async () => { await page.goto(`${B}/admin/sources/${alice}`); return (await innerTextOf(page.locator(".stat .value").first())).trim(); };
+    await fetch(`${PROV}/__short?on=1`);
+    try {
+      await page.goto(`${B}/admin/sources/${alice}`);
+      await page.click('button:has-text("Sync channels now")');
+      const use = page.locator('.msgbar button:has-text("Use the new list")');
+      await until(async () => { await page.goto(`${B}/admin/sources/${alice}`); return (await use.count()) === 1 && (await use.isEnabled()); }, "no Use the new list button", 30_000);
+      expect((await count()) === "9", `channels before: ${await count()}`);
+      await Promise.all([page.waitForURL(/ok=sync/), use.click()]);
+      await until(async () => (await count()) === "3", "the new list wasn't used", 30_000);
+      expect((await page.locator(".msgbar", { hasText: "Much shorter channel list" }).count()) === 0, "the notice stayed");
+    } finally {
+      await fetch(`${PROV}/__short?on=0`);
+    }
+    return "9 channels kept until the button; then 3";
   });
   await step("Sign out", async () => {
     await page.goto(`${B}/admin`);
