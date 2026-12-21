@@ -83,5 +83,4 @@ Choose it in **Settings → Network**, as on any other install ([which setup?](s
 ## Backups
 
 Proxmox's own backup of the container (Datacenter → Backup) covers everything, including `.env`. TV Tender's
-nightly `backup.sh` ([README](../README.md#backups)) is still worth setting up: it's a small database dump you
-can restore on any machine.
+own nightly backups ([README](../README.md#backups)) are small database dumps you can restore on any machine.

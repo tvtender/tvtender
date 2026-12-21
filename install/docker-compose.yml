@@ -102,6 +102,37 @@ services:
       driver: json-file
       options: { max-size: "10m", max-file: "3" }
 
+  # A backup of the database every night after 3:15 (in TZ, below), in ./backups; the newest 14 are kept. Runs
+  # backup.sh with the database's own image, so there's nothing more to download. It sees only the backups folder
+  # and that script, not .env: its one secret is the database password.
+  backup:
+    image: postgres:17-alpine
+    restart: unless-stopped
+    init: true
+    entrypoint: ["sh", "/tvtender/backup.sh", "--nightly"]
+    environment:
+      PGHOST: db
+      PGUSER: tvtender
+      PGDATABASE: tvtender
+      PGPASSWORD: ${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD in .env (install.sh does this)}
+      TZ: ${TZ:-UTC}
+    volumes:
+      - ./backup.sh:/tvtender/backup.sh:ro
+      - ./backups:/tvtender/backups
+    depends_on:
+      db:
+        condition: service_healthy
+    read_only: true
+    tmpfs: [/tmp, /var/lib/postgresql/data]
+    cap_drop: [ALL]
+    # Hand the backups to the folder's owner.
+    cap_add: [CHOWN, DAC_OVERRIDE, FOWNER]
+    security_opt: ["no-new-privileges:true"]
+    mem_limit: 96m
+    logging:
+      driver: json-file
+      options: { max-size: "1m", max-file: "2" }
+
   # Plain http on your network: http://<server-ip>:3100 (COMPOSE_PROFILES=http).
   http:
     image: caddy:2.11-alpine

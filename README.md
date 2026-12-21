@@ -109,22 +109,23 @@ The provider's connection limit still applies across every player using that pla
 
 ### Updating
 
-Run the installer again. It fetches the latest release, pulls the new images and restarts, keeping `.env` and
-your data. Database changes are applied on start. (By hand: `docker compose pull && docker compose up -d`.)
+Run the installer again. It makes a backup, fetches the latest release, pulls the new images and restarts, keeping
+`.env` and your data. Database changes are applied on start. (By hand:
+`./backup.sh && docker compose pull && docker compose up -d`.)
 Admin → Settings → Updates tells you when there is a new version: click Check for updates, or turn on the
 monthly check (off by default).
 
 ### Backups
 
-`~/tvtender/backup.sh` writes a compressed database dump to `~/tvtender/backups/` and keeps the newest 14 (a few
-MB each; guide programs are left out because the next refresh rebuilds them). Run it nightly from your
-crontab:
+Every night after 3:15, TV Tender saves a compressed copy of its database in `~/tvtender/backups/` and keeps the
+newest 14 (a few MB each; guide programs are left out because the next refresh rebuilds them). The installer also
+makes one before every update, and `~/tvtender/backup.sh` makes one any time. The time is in the `TZ` from `.env`
+(UTC if there's none).
 
-```sh
-(crontab -l 2>/dev/null; echo "15 3 * * * $HOME/tvtender/backup.sh >> $HOME/tvtender/backups/backup.log 2>&1") | crontab -
-```
+Installed before 0.9.8? Run the installer again to get the nightly backups. If you had added `backup.sh` to your
+crontab, you can take that line out.
 
-Copy the backups to another machine too, and **keep a copy of `.env` separately** (a password manager is
+They protect against mistakes and bad updates, not against the disk failing. Copy the backups to another machine too, and **keep a copy of `.env` separately** (a password manager is
 ideal). Provider logins in the database are encrypted with `APP_SECRET` from `.env`: a backup restored
 without the same `.env` can't read them, and every playlist would have to be added again.
 
@@ -139,6 +140,19 @@ docker compose start app   # then Admin → EPG → Refresh now
 ```
 
 Moving to a new server: install there, stop it, copy your `.env` over the new one, restore a dump, start.
+
+### Forgot your password
+
+On the server, see which accounts can sign in, then give yours a new password:
+
+```sh
+cd ~/tvtender
+docker compose exec app node scripts/reset-password.mjs
+docker compose exec app node scripts/reset-password.mjs you@example.com
+```
+
+It prints the new password once and signs that account out everywhere. If sign-in then says there were too many
+tries, wait 15 minutes. On Windows, see [docs/windows.md](docs/windows.md#forgot-your-password).
 
 ### Plain-http player address
 
