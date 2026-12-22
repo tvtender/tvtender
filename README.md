@@ -13,7 +13,7 @@ talking anyone through a settings menu on the phone.
 **Video never goes through your server.** Players ask TV Tender for the channel list and guide; when they start
 a channel they get a redirect and stream straight from the provider. A Raspberry Pi or a 1 GB VPS is plenty.
 
-![Admin home: everyone's TVs at a glance](site/img/home.png)
+![Admin home: everyone's TVs at a glance](site/img/admin-home.webp)
 
 > [!IMPORTANT]
 > **TV Tender does not host, provide, sell or link to any IPTV service, channels, streams or content.**
@@ -21,6 +21,15 @@ a channel they get a redirect and stream straight from the provider. A Raspberry
 > The project has no affiliation with any provider and includes no playlists, server addresses or logins.
 > You're responsible for making sure your subscriptions and how you use them are legal where you live and
 > allowed by your provider's terms. See [Disclaimer](#disclaimer).
+
+## Choose a TV app
+
+You don't need ours. TV Tender works with **TiviMate, IPTV Smarters and any app with an Xtream Codes login**, so the TV
+can keep the app they already know.
+
+There's also **[TV Tender Player](https://github.com/tvtender/tvtender-android)**, a simple free app for Android TV and
+Google TV that sets up with one code. It does nothing without a TV Tender server. On the TV, install the app
+*Downloader* and enter **6976989**. More: [tvtender.app/players](https://tvtender.app/players/).
 
 ## Install
 
@@ -252,6 +261,13 @@ all with comments.
   change on your TV", "expired") with a "Check now" button. Xtream accounts get a light check every hour (one
   API call; no stream, no connection used). Channels resync and guides refresh every 12 hours.
 - **Groups of people** (Family, Friends…) to filter People and Playlists.
+- **Setup link for a TV**: a page for the phone of whoever is at the TV (link or QR code), with the steps for its app
+  and everything to type in. It stops working once the TV connects.
+- **Phone notifications**: alerts through the free app [ntfy](https://ntfy.sh), off by default, and without names
+  unless you ask for them.
+- **Movies & series** from Xtream playlists, off by default: you pick the categories, and which TVs get them.
+- **Playback problems**: with TV Tender Player, a TV says when a channel won't play. An alert tells you when a TV can't
+  play, or when a channel fails on several.
 
 ## How it works
 
@@ -293,7 +309,7 @@ TV Tender is written by one person, with [Claude Code](https://claude.com/claude
 (commits it helped with say so). I decide the design, review every change, and run it every day for my own
 family's TVs. Nothing is released until the checks below pass.
 
-- **End-to-end browser test** ([e2e/](e2e/README.md)): 50 steps in a real Chrome against the production build,
+- **End-to-end browser test** ([e2e/](e2e/README.md)): more than 80 steps in a real Chrome against the production build,
   a throwaway Postgres and a fake Xtream provider. It covers first-run setup, sign-in, playlists of every kind,
   categories, the guide, people and players, the TV-app endpoints (`player_api.php`, `get.php`, `xmltv.php`,
   `/live/` redirects), alerts, moving a TV to another provider, a signed-in family member who must not reach the

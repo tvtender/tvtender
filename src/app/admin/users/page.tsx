@@ -17,6 +17,8 @@ import { alertSettings } from "@/lib/alerts";
 import { requireAdmin } from "@/lib/auth";
 import { db } from "@/lib/db";
 import { serviceStatus, timeAgo } from "@/lib/status";
+import { PLAYER_MIN, playerVersion } from "@/lib/player-app";
+import { compareVersions } from "@/lib/updates";
 import { problemOutcome, REASONS } from "@/lib/playback";
 import { userLabel } from "@/lib/users";
 import { setIdleAlerts } from "../alerts/actions";
@@ -446,6 +448,8 @@ export default async function PeoplePage({
                   seen == null ? ["neutral", "Never connected"] : online ? ["success", "Online"] : idle ? ["warning", `Not seen for ${idleDays}+ days`] : ["neutral", "Offline"];
                 const app = appName(l.lastUserAgent);
                 const player = appName(l.lastPlayerUa);
+                const appVer = playerVersion(l.lastUserAgent);
+                const oldApp = appVer != null && compareVersions(appVer, PLAYER_MIN) < 0;
                 const device = deviceHint(l.lastPlayerUa) ?? deviceHint(l.lastUserAgent);
                 return (
                   <RowDisclosure
@@ -468,6 +472,7 @@ export default async function PeoplePage({
                               : <>{idle ? <span className="tone-warning">not seen for {timeAgo(l.lastUsedAt!).replace(" ago", "")}</span> : `seen ${timeAgo(l.lastUsedAt!)}`}{l.lastChannel && <> · last on <b>{l.lastChannel}</b></>}</>}
                           {!l.idleAlerts && " · spare (no idle alerts)"}
                         </span>
+                        {oldApp && <span className="badge update" title={`TV Tender Player ${appVer} is out of date`}>app update</span>}
                         <span className="spacer" />
                         <Link
                           href={`/admin/players/${l.id}/channels`}
@@ -514,9 +519,14 @@ export default async function PeoplePage({
                             <tr>
                               <td className="muted" style={{ width: 170 }}>App / device</td>
                               <td>
-                                {app ?? <span className="muted">unknown</span>}
+                                {app ?? <span className="muted">unknown</span>}{appVer && ` ${appVer}`}
                                 {player && player !== app && <span className="muted"> · plays with {player}</span>}
                                 {device && <span className="muted"> · {device}</span>}
+                                {oldApp && (
+                                  <div className="warn-text" style={small}>
+                                    Out of date: this server works best with {PLAYER_MIN} or later. On the TV: Settings → About → Install update.
+                                  </div>
+                                )}
                               </td>
                             </tr>
                             <tr>

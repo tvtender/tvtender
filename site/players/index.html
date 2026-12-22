@@ -1,0 +1,233 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Choose a TV app · TV Tender</title>
+<meta name="description" content="TV Tender works with TiviMate, IPTV Smarters and other Xtream Codes apps, or with its own free app for Android TV and Google TV.">
+<meta property="og:title" content="Choose a TV app · TV Tender">
+<meta property="og:description" content="Keep the TV app they already know, or use our simple one.">
+<meta property="og:image" content="https://tvtender.app/img/og.png">
+<meta property="og:url" content="https://tvtender.app/players/">
+<meta name="theme-color" content="#1f1f1f">
+<link rel="canonical" href="https://tvtender.app/players/">
+<link rel="icon" href="/favicon.svg" type="image/svg+xml">
+<style>
+  :root {
+    --bg: #1f1f1f; --panel: #292929; --panel-2: #333; --border: #3d3d3d;
+    --text: #fff; --muted: #adadad; --accent: #479ef5; --brand: #115ea3; --ok: #54b054; --warn: #faa06b;
+    --radius: 8px; --max: 1120px;
+  }
+  * { box-sizing: border-box; }
+  html { scroll-behavior: smooth; }
+  body {
+    margin: 0; background: var(--bg); color: var(--text);
+    font: 16px/1.6 "Segoe UI Variable", "Segoe UI", system-ui, -apple-system, Roboto, sans-serif;
+    -webkit-font-smoothing: antialiased;
+  }
+  a { color: var(--accent); text-decoration: none; }
+  a:hover { text-decoration: underline; }
+  code, pre { font-family: ui-monospace, "Cascadia Code", Consolas, monospace; }
+  .wrap { max-width: var(--max); margin: 0 auto; padding: 0 16px; }
+
+  /* top bar */
+  header.top { position: sticky; top: 0; z-index: 10; background: rgba(31,31,31,.88); backdrop-filter: blur(8px); border-bottom: 1px solid var(--border); }
+  header.top .wrap { display: flex; align-items: center; gap: 24px; height: 56px; }
+  .logo { display: flex; align-items: center; color: var(--text); line-height: 0; }
+  .logo:hover { text-decoration: none; }
+  header nav { display: flex; gap: 20px; font-size: 14px; }
+  header nav a { color: var(--muted); }
+  header nav a:hover { color: var(--text); text-decoration: none; }
+  .spacer { flex: 1; }
+  .soon { font-size: 13px; color: var(--muted); border: 1px solid var(--border); border-radius: 999px; padding: 4px 12px; display: inline-flex; gap: 6px; align-items: center; white-space: nowrap; }
+
+  /* hero */
+  .hero { padding: 72px 0 40px; text-align: center; }
+  .eyebrow { display: inline-block; font-size: 13px; color: var(--accent); background: rgba(71,158,245,.1); border: 1px solid rgba(71,158,245,.3); border-radius: 999px; padding: 4px 12px; margin-bottom: 20px; }
+  h1 { font-size: clamp(32px, 5vw, 52px); line-height: 1.1; margin: 0 auto 20px; max-width: 820px; letter-spacing: -0.02em; }
+  .lead { font-size: clamp(17px, 2vw, 19px); color: var(--muted); max-width: 680px; margin: 0 auto 28px; }
+  .chips { display: flex; flex-wrap: wrap; justify-content: center; gap: 8px; margin-bottom: 48px; }
+  .chips span { font-size: 13px; background: var(--panel); border: 1px solid var(--border); border-radius: 999px; padding: 4px 12px; color: var(--muted); }
+  .shot { border-radius: var(--radius); border: 1px solid var(--border); overflow: hidden; background: var(--panel); box-shadow: 0 24px 60px rgba(0,0,0,.45); }
+  .shot img { display: block; width: 100%; height: 100%; object-fit: cover; object-position: top left; }
+  
+
+  /* sections */
+  section { padding: 72px 0; border-top: 1px solid var(--border); }
+  h2 { font-size: clamp(26px, 3.5vw, 34px); line-height: 1.2; margin: 0 0 12px; letter-spacing: -0.01em; }
+  .sub { color: var(--muted); max-width: 680px; margin: 0 0 40px; }
+
+  /* disclaimer */
+  .disclaimer { background: rgba(250,160,107,.08); border: 1px solid rgba(250,160,107,.35); border-radius: var(--radius); padding: 20px 24px; }
+  .disclaimer strong { color: var(--warn); }
+  .disclaimer p { margin: 8px 0 0; color: var(--muted); font-size: 15px; }
+
+  footer { border-top: 1px solid var(--border); padding: 32px 0 48px; color: var(--muted); font-size: 14px; }
+  footer .wrap { display: flex; flex-wrap: wrap; gap: 12px 24px; align-items: center; }
+
+  a.soon { text-decoration: none; }
+  a.soon:hover { color: var(--text); border-color: var(--muted); }
+  a.coffee { display: inline-flex; align-items: center; gap: 6px; padding: 4px 10px; border: 1px solid var(--border); border-radius: 999px; color: var(--muted); text-decoration: none; }
+  a.coffee:hover { color: var(--text); border-color: #ffdd00; }
+  a.coffee svg { flex: none; }
+  .soon .short { display: none; }
+  @media (max-width: 1100px) { .features, .setups { grid-template-columns: repeat(2, 1fr); } }
+  @media (max-width: 860px) {
+    .soon .long { display: none; } .soon .short { display: inline; }
+    header nav { display: none; }
+    .features, .setups, .hosted { grid-template-columns: 1fr; }
+    .hosted { padding: 24px 20px; }
+    .hero { padding-top: 48px; }
+    section { padding: 56px 0; }
+  }
+
+  /* buttons, steps, the TV frame */
+  .ctas { display: flex; flex-wrap: wrap; justify-content: center; gap: 12px; margin-bottom: 48px; }
+  .cta { display: inline-block; padding: 11px 22px; border-radius: 8px; background: var(--brand); color: #fff; font-weight: 600; }
+  .cta:hover { background: #0f6cbd; text-decoration: none; }
+  .cta.ghost { background: none; box-shadow: inset 0 0 0 1px #666; }
+  .cta.ghost:hover { background: var(--panel); }
+  .three { display: grid; grid-template-columns: repeat(3, 1fr); gap: 32px; margin: 32px 0; }
+  .three strong { display: block; font-size: 18px; margin: 14px 0 4px; }
+  .three p { margin: 0; color: var(--muted); }
+  .num { display: grid; place-items: center; width: 36px; height: 36px; border-radius: 50%; background: var(--accent); color: #0b1a29; font-weight: 700; }
+  .duo { display: grid; grid-template-columns: 1.15fr 1fr; gap: 48px; align-items: center; }
+  .duo .sub { margin-bottom: 24px; }
+  .tvframe { border: 9px solid #0b0b0b; border-radius: 14px; overflow: hidden; box-shadow: 0 24px 60px rgba(0,0,0,.5); }
+  .tvframe img { display: block; width: 100%; height: auto; }
+  .two { display: grid; grid-template-columns: 1fr 1fr; gap: 20px; }
+  .two > * { min-width: 0; }
+  .two .setup { padding: 26px; }
+  .two .setup .cta { align-self: flex-start; }
+  .two pre { white-space: pre-wrap; overflow-wrap: anywhere; }
+  .setup p.fine { margin: 14px 0 0; font-size: 13.5px; }
+  .ways { margin-top: 28px; }
+  .ways > summary { cursor: pointer; color: var(--accent); font-size: 16px; margin-bottom: 20px; }
+  @media (max-width: 860px) { .three, .duo, .two { grid-template-columns: 1fr; } .three { gap: 24px; } .duo { gap: 28px; } }
+
+  .hero { padding-bottom: 32px; }
+  header nav a[aria-current] { color: var(--text); }
+  .apps { display: grid; grid-template-columns: 1fr 1fr; gap: 20px; padding-bottom: 64px; }
+  .appcard { display: flex; flex-direction: column; padding: 28px; background: var(--panel); border: 1px solid var(--border); border-radius: 12px; }
+  .appcard h2 { font-size: 22px; margin: 0 0 8px; }
+  .appcard p { margin: 0 0 20px; color: var(--muted); }
+  .appcard .cta { margin-top: auto; align-self: flex-start; }
+  .need { max-width: 680px; margin: 0 auto 36px; text-align: center; color: var(--warn); font-size: 15px; }
+  .steps { list-style: none; margin: 24px 0 20px; padding: 0; display: grid; gap: 16px; }
+  .steps li { display: flex; gap: 14px; }
+  .steps .num { flex: none; width: 28px; height: 28px; font-size: 14px; }
+  .dcode { display: inline-block; margin-top: 6px; padding: 8px 18px; background: #141414; border: 1px solid var(--border); border-radius: 8px; font: 700 28px/1.2 ui-monospace, Consolas, monospace; letter-spacing: .14em; }
+  .fine { color: var(--muted); font-size: 14px; margin: 0; }
+  details.compare > summary { cursor: pointer; color: var(--accent); }
+  .cmp { width: 100%; margin-top: 20px; border-collapse: collapse; font-size: 15px; }
+  .cmp th, .cmp td { padding: 11px 14px 11px 0; text-align: left; vertical-align: top; border-bottom: 1px solid var(--border); }
+  .cmp tbody th { width: 32%; font-weight: 400; color: var(--muted); }
+  .phones { display: flex; gap: 20px; justify-content: center; }
+  .phones img { width: min(46%, 240px); height: auto; border: 6px solid #0b0b0b; border-radius: 22px; }
+  @media (max-width: 860px) { .apps { grid-template-columns: 1fr; } }
+</style>
+</head>
+<body>
+
+<header class="top">
+  <div class="wrap">
+    <a class="logo" href="/" aria-label="TV Tender home">
+      <svg width="126" height="26" viewBox="0 0 155 32" aria-hidden="true"><path d="M5 14.6 14.4 6.5a2.4 2.4 0 0 1 3.2 0L27 14.6V24.8a2.9 2.9 0 0 1-2.9 2.9H7.9A2.9 2.9 0 0 1 5 24.8Z" fill="none" stroke="#479ef5" stroke-width="2.75" stroke-linejoin="round"/><rect x="10.5" y="14.6" width="11" height="7.3" rx="1.7" fill="#f5a524"/><path d="M14.3 24.6h3.4" stroke="#f5a524" stroke-width="1.8" stroke-linecap="round"/><path d="M48.70 11.81L43.81 11.81L43.81 9.10L56.88 9.10L56.88 11.81L51.99 11.81L51.99 25.10L48.70 25.10L48.70 11.81ZM67.66 25.10L63.38 25.10L57.77 9.10L61.41 9.10L63.97 16.82Q64.43 18.28 64.90 20.04Q65.38 21.79 65.90 23.88L65.90 23.88L65.19 23.88Q65.71 21.77 66.16 20.03Q66.61 18.28 67.05 16.82L67.05 16.82L69.52 9.10L73.14 9.10L67.66 25.10ZM83.70 11.81L78.81 11.81L78.81 9.10L91.88 9.10L91.88 11.81L86.99 11.81L86.99 25.10L83.70 25.10L83.70 11.81ZM99.04 25.34L99.04 25.34Q97.21 25.34 95.87 24.59Q94.54 23.84 93.83 22.45Q93.11 21.06 93.11 19.16L93.11 19.16Q93.11 17.30 93.82 15.91Q94.53 14.51 95.83 13.73Q97.13 12.94 98.88 12.94L98.88 12.94Q100.06 12.94 101.08 13.32Q102.11 13.69 102.88 14.45Q103.65 15.21 104.09 16.35Q104.52 17.49 104.52 19.03L104.52 19.03L104.52 19.94L94.44 19.94L94.44 17.92L102.94 17.92L101.44 18.45Q101.44 17.52 101.15 16.83Q100.87 16.13 100.31 15.75Q99.74 15.37 98.91 15.37L98.91 15.37Q98.08 15.37 97.49 15.76Q96.91 16.14 96.61 16.80Q96.30 17.47 96.30 18.31L96.30 18.31L96.30 19.74Q96.30 20.78 96.65 21.49Q97.00 22.20 97.63 22.56Q98.26 22.91 99.10 22.91L99.10 22.91Q99.67 22.91 100.13 22.75Q100.59 22.59 100.92 22.27Q101.25 21.96 101.42 21.49L101.42 21.49L104.34 22.04Q104.05 23.03 103.33 23.78Q102.61 24.52 101.53 24.93Q100.45 25.34 99.04 25.34ZM109.51 18.15L109.51 18.15L109.51 25.10L106.28 25.10L106.28 13.09L109.32 13.09L109.38 16.09L109.18 16.09Q109.66 14.59 110.62 13.76Q111.58 12.94 113.11 12.94L113.11 12.94Q114.35 12.94 115.28 13.49Q116.21 14.03 116.72 15.04Q117.23 16.06 117.23 17.47L117.23 17.47L117.23 25.10L114.01 25.10L114.01 18.02Q114.01 16.91 113.43 16.27Q112.86 15.64 111.84 15.64L111.84 15.64Q111.16 15.64 110.63 15.93Q110.10 16.23 109.80 16.79Q109.51 17.35 109.51 18.15ZM123.92 25.31L123.92 25.31Q122.55 25.31 121.44 24.59Q120.32 23.88 119.68 22.50Q119.04 21.12 119.04 19.12L119.04 19.12Q119.04 17.07 119.70 15.69Q120.37 14.32 121.47 13.63Q122.58 12.94 123.91 12.94L123.91 12.94Q124.93 12.94 125.61 13.29Q126.29 13.63 126.71 14.14Q127.12 14.64 127.33 15.11L127.33 15.11L127.44 15.11L127.44 9.10L130.66 9.10L130.66 25.10L127.49 25.10L127.49 23.18L127.33 23.18Q127.11 23.66 126.69 24.15Q126.27 24.64 125.59 24.97Q124.91 25.31 123.92 25.31ZM124.92 22.72L124.92 22.72Q125.74 22.72 126.32 22.27Q126.90 21.82 127.20 21.00Q127.50 20.19 127.50 19.11L127.50 19.11Q127.50 18.01 127.21 17.21Q126.91 16.41 126.33 15.97Q125.75 15.52 124.92 15.52L124.92 15.52Q124.07 15.52 123.50 15.98Q122.92 16.44 122.63 17.25Q122.34 18.06 122.34 19.11L122.34 19.11Q122.34 20.16 122.64 20.98Q122.94 21.79 123.51 22.26Q124.08 22.72 124.92 22.72ZM138.39 25.34L138.39 25.34Q136.56 25.34 135.22 24.59Q133.89 23.84 133.18 22.45Q132.46 21.06 132.46 19.16L132.46 19.16Q132.46 17.30 133.17 15.91Q133.88 14.51 135.18 13.73Q136.48 12.94 138.23 12.94L138.23 12.94Q139.41 12.94 140.43 13.32Q141.46 13.69 142.23 14.45Q143.00 15.21 143.44 16.35Q143.87 17.49 143.87 19.03L143.87 19.03L143.87 19.94L133.79 19.94L133.79 17.92L142.29 17.92L140.79 18.45Q140.79 17.52 140.50 16.83Q140.22 16.13 139.66 15.75Q139.09 15.37 138.26 15.37L138.26 15.37Q137.43 15.37 136.84 15.76Q136.26 16.14 135.96 16.80Q135.65 17.47 135.65 18.31L135.65 18.31L135.65 19.74Q135.65 20.78 136.00 21.49Q136.35 22.20 136.98 22.56Q137.61 22.91 138.45 22.91L138.45 22.91Q139.02 22.91 139.48 22.75Q139.94 22.59 140.27 22.27Q140.60 21.96 140.77 21.49L140.77 21.49L143.69 22.04Q143.40 23.03 142.68 23.78Q141.96 24.52 140.88 24.93Q139.80 25.34 138.39 25.34ZM148.86 25.10L145.63 25.10L145.63 13.09L148.75 13.09L148.75 15.19L148.88 15.19Q149.21 14.07 149.99 13.50Q150.77 12.93 151.78 12.93L151.78 12.93Q152.03 12.93 152.32 12.96Q152.61 12.99 152.82 13.04L152.82 13.04L152.82 15.92Q152.61 15.84 152.20 15.80Q151.79 15.76 151.42 15.76L151.42 15.76Q150.69 15.76 150.10 16.07Q149.51 16.39 149.18 16.95Q148.86 17.52 148.86 18.27L148.86 18.27L148.86 25.10Z" fill="currentColor"/></svg>
+    </a>
+    <nav aria-label="Sections">
+      <a href="/#how">How it works</a>
+      <a href="/players/" aria-current="page">TV apps</a>
+      <a href="/#install">Install</a>
+    </nav>
+    <span class="spacer"></span>
+    <a class="soon" href="https://github.com/tvtender/tvtender">
+      <svg width="14" height="14" viewBox="0 0 16 16" fill="currentColor" aria-hidden="true"><path d="M8 0C3.58 0 0 3.58 0 8c0 3.54 2.29 6.53 5.47 7.59.4.07.55-.17.55-.38 0-.19-.01-.82-.01-1.49-2.01.37-2.53-.49-2.69-.94-.09-.23-.48-.94-.82-1.13-.28-.15-.68-.52-.01-.53.63-.01 1.08.58 1.23.82.72 1.21 1.87.87 2.33.66.07-.52.28-.87.51-1.07-1.78-.2-3.64-.89-3.64-3.95 0-.87.31-1.59.82-2.15-.08-.2-.36-1.02.08-2.12 0 0 .67-.21 2.2.82.64-.18 1.32-.27 2-.27.68 0 1.36.09 2 .27 1.53-1.04 2.2-.82 2.2-.82.44 1.1.16 1.92.08 2.12.51.56.82 1.27.82 2.15 0 3.07-1.87 3.75-3.65 3.95.29.25.54.73.54 1.48 0 1.07-.01 1.93-.01 2.2 0 .21.15.46.55.38A8.013 8.013 0 0016 8c0-4.42-3.58-8-8-8z"/></svg>
+      <span class="long">Open source on GitHub</span><span class="short">GitHub</span>
+    </a>
+  </div>
+</header>
+
+<main>
+  <div class="hero">
+    <div class="wrap">
+      <h1>Choose a TV app</h1>
+      <p class="lead">Keep the one they already know, or use ours. You can mix them: every TV can have its own.</p>
+    </div>
+  </div>
+
+  <div class="wrap">
+    <p class="need">Any app needs <a href="/#install">TV Tender running on your computer</a> first. None of them comes with channels, ours included.</p>
+    <div class="apps">
+      <div class="appcard">
+        <h2>The app they already use</h2>
+        <p>TiviMate, IPTV Smarters, or anything with an Xtream Codes login. Runs on almost any TV.</p>
+        <a class="cta ghost" href="#connect">How to connect it</a>
+      </div>
+      <div class="appcard">
+        <h2>TV Tender Player</h2>
+        <p>Our free app for Android TV and Google TV. One code to set up, then nothing to look after.</p>
+        <a class="cta" href="#get">Get the app</a>
+      </div>
+    </div>
+  </div>
+
+  <section id="get">
+    <div class="wrap duo">
+      <div class="tvframe"><img src="/img/player-guide.webp" alt="TV Tender Player: the TV guide with a preview of the channel being watched" width="1280" height="720"></div>
+      <div>
+        <h2>Get TV Tender Player</h2>
+        <ol class="steps">
+          <li><span class="num">1</span><div>On the TV, install the app <strong>Downloader</strong> from the app store and open it.</div></li>
+          <li><span class="num">2</span><div>Enter this code:<br><span class="dcode">6976989</span></div></li>
+          <li><span class="num">3</span><div>Allow the install when the TV asks. Then open TV Tender Player and type the setup code from your TV Tender.</div></li>
+        </ol>
+        <p class="fine">Updates show up in the app. Rather have the file? <a href="/player.apk">Download the .apk</a></p>
+      </div>
+    </div>
+  </section>
+
+  <section id="connect">
+    <div class="wrap duo">
+      <div>
+        <h2>Connect any other app</h2>
+        <ol class="steps">
+          <li><span class="num">1</span><div>In TV Tender, add the TV and click <strong>Create setup link</strong>.</div></li>
+          <li><span class="num">2</span><div>Scan the code with a phone next to the TV, or send the link to whoever is there.</div></li>
+          <li><span class="num">3</span><div>Pick the app and follow the steps on the phone.</div></li>
+        </ol>
+      </div>
+      <div class="phones"><img src="/img/phone-setup.webp" alt="The setup page on a phone: which app is on the TV?" width="560" height="1031" loading="lazy"><img src="/img/phone-steps.webp" alt="The setup page on a phone: the steps for TiviMate" width="560" height="1031" loading="lazy"></div>
+    </div>
+  </section>
+
+  <section>
+    <div class="wrap">
+      <details class="compare">
+        <summary>Compare them in detail</summary>
+        <table class="cmp">
+          <thead><tr><th></th><th>TV Tender Player</th><th>Other apps</th></tr></thead>
+          <tbody>
+            <tr><th>Runs on</th><td>Android TV and Google TV (Android 7 or later)</td><td>Most TVs, boxes, phones and tablets</td></tr>
+            <tr><th>To set up</th><td>One code</td><td>An address, a username and a password</td></tr>
+            <tr><th>Your changes reach the TV</th><td>By themselves, within a few hours</td><td>When the app reloads its channels</td></tr>
+            <tr><th>Sports screen with live scores</th><td>Yes</td><td>No</td></tr>
+            <tr><th>Tells you when a channel won’t play</th><td>Yes</td><td>No</td></tr>
+            <tr><th>Recording, catch-up, several channels at once</th><td>No</td><td>Some apps</td></tr>
+          </tbody>
+        </table>
+      </details>
+    </div>
+  </section>
+</main>
+
+<footer>
+  <div class="wrap">
+    <span>© 2026 TV Tender</span>
+    <span>Self-hosted IPTV management</span>
+    <span class="spacer"></span>
+    <span><a href="https://github.com/tvtender/tvtender">GitHub</a> · <a href="https://github.com/tvtender/tvtender/blob/main/LICENSE">AGPL-3.0</a></span>
+    <a class="coffee" href="https://buymeacoffee.com/incomplete_index" rel="noopener" title="Support TV Tender on Buy Me a Coffee"><svg width="16" height="16" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 8h13v6a5 5 0 0 1-5 5H9a5 5 0 0 1-5-5Z" fill="#ffdd00"/><path d="M17 10h1.5a2.5 2.5 0 0 1 0 5H17" fill="none" stroke="#ffdd00" stroke-width="2"/><path d="M8 2.5c-.8 1 .8 2 0 3M12 2.5c-.8 1 .8 2 0 3" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/></svg>Buy me a coffee</a>
+  </div>
+</footer>
+</body>
+</html>

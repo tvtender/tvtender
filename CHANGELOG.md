@@ -2,6 +2,12 @@
 
 What changed in each release. Updating: run the installer again (see the README).
 
+## Unreleased
+
+- TV Tender and TV Tender Player tell each other when one is too old for the other. On People, a TV with an old app shows "app update" and its details say what to do; the app (from 0.3.1 on) says it under Settings → About, with the update button.
+- TV Tender Player installs with a short code: open the app Downloader on the TV and enter 6976989. The setup page for a TV says so too.
+- The website and README are simpler, with a page for choosing a TV app.
+
 ## 0.9.11 (2026-12-21)
 
 - **Alerts on your phone.** Settings → Phone notifications sends new alerts through the free app ntfy, no account needed: turn it on, enter your private topic in the app, send a test. Messages name nobody unless you ask for names and details, because ntfy.sh keeps them for 12 hours; with details, tapping one opens TV Tender. It can also tell you when something is fixed, and use your own ntfy server. Off until you turn it on (#60).
