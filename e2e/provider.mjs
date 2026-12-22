@@ -97,6 +97,8 @@ let activeCons = 0;
 let vodFails = false;
 // Category lists that don't parse (GET /__badcats?on=1): the provider answers 200 with an object, not a list.
 let vodCatsBroken = false;
+let ntfyLog = [];
+let ntfyFails = false;
 // Only the first 3 channels are listed (GET /__short?on=1), like a provider with a hiccup.
 let shortList = false;
 // Channel syncs that reached the channel list (GET /__syncs), so a check knows a sync has passed its category steps.
@@ -288,6 +290,20 @@ export function startProvider(port) {
     if (u.pathname === "/__badcats") {
       vodCatsBroken = u.searchParams.get("on") === "1";
       return res.end("ok");
+    }
+    // Stand-in for an ntfy server: messages are posted to its root (GET /__ntfy reads them, ?fail=1 makes it refuse).
+    if (u.pathname === "/" && req.method === "POST") {
+      let body = "";
+      for await (const c of req) body += c;
+      if (ntfyFails) { res.statusCode = 403; return res.end(); }
+      ntfyLog.push(JSON.parse(body));
+      return res.end("{}");
+    }
+    if (u.pathname === "/__ntfy") {
+      if (u.searchParams.has("fail")) ntfyFails = u.searchParams.get("fail") === "1";
+      const out = ntfyLog;
+      if (u.searchParams.get("clear")) ntfyLog = [];
+      return res.end(JSON.stringify(out));
     }
     if (u.pathname === "/__short") {
       shortList = u.searchParams.get("on") === "1";

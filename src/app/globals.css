@@ -827,3 +827,12 @@ label.radio-card .sub { grid-column: 1 / -1; font-size: 12px; color: var(--muted
 .app-setup-meta { font-size: 12px; color: var(--muted); line-height: 1.5; }
 .app-setup-line { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-top: 8px; }
 .app-setup-line pre { margin: 0; font-family: ui-monospace, Consolas, monospace; font-size: 13px; background: var(--field); border: 1px solid var(--stroke); border-radius: 6px; padding: 6px 10px; white-space: pre-wrap; overflow-wrap: anywhere; }
+
+/* Settings → Phone notifications */
+.notify-steps { list-style: none; margin: 4px 0 12px; padding: 0 0 14px; display: grid; gap: 14px; border-bottom: 1px solid var(--border); }
+.notify-steps li { display: flex; gap: 12px; }
+.notify-steps li > div { flex: 1; min-width: 0; }
+.notify-steps .fs-n { background: var(--accent); border-color: var(--accent); color: #0b1a29; }
+.notify-topic { display: flex; align-items: center; flex-wrap: wrap; gap: 8px 12px; margin-top: 8px; font-size: 13px; }
+.notify-topic form { margin: 0; }
+.notify-topic code { padding: 6px 12px; font-size: 17px; font-weight: 600; letter-spacing: 0.03em; background: var(--field); border: 1px solid var(--stroke); border-radius: var(--radius); overflow-wrap: anywhere; }

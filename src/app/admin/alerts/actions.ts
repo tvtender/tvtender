@@ -49,6 +49,7 @@ export async function saveAlertSettings(formData: FormData) {
     streamsFull: on("streamsFull"),
     backupOld: on("backupOld"),
     backupDays: num("backupDays"),
+    playback: on("playback"),
   };
   await db.alertSettings.upsert({ where: { id: 1 }, create: { id: 1, ...data }, update: data });
   await audit(admin.userId, "alerts.settings", undefined, data);

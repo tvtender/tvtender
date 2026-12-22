@@ -3,6 +3,7 @@ import { Circle, CircleArrowUp, CircleCheck, Download } from "lucide-react";
 import { readStatus, setupLabel } from "@/lib/network";
 import { AlertRules } from "@/components/AlertRules";
 import { MessageBar } from "@/components/MessageBar";
+import { PhoneNotifications } from "@/components/PhoneNotifications";
 import { SubmitButton } from "@/components/SubmitButton";
 import { alertSettings } from "@/lib/alerts";
 import { requireAdmin } from "@/lib/auth";
@@ -32,11 +33,17 @@ const NOTICES: Record<string, [string, "success" | "info"]> = {
   updatesSame: ["No change to the update setting.", "info"],
   appsOn: ["TV Tender apps turned on. Create a setup code from a player's details on People.", "success"],
   appsOff: ["TV Tender apps turned off. Unused setup codes no longer work; TVs already set up keep working.", "success"],
+  ntfy: ["Phone notifications saved.", "success"],
+  ntfyOn: ["Phone notifications are on. Follow the three steps below to get them on your phone.", "success"],
+  ntfyOff: ["Phone notifications are off.", "success"],
+  ntfyTopic: ["New topic. Enter it in ntfy on your phone; the old one gets nothing any more.", "success"],
   appsSame: ["No change to the TV Tender apps setting.", "info"],
 };
 const ERRORS: Record<string, string> = {
   days: "Enter the days of guide to keep (1 to 14).",
   groupName: "Enter a group name.",
+  ntfyServer: "Enter the ntfy server's full address, like https://ntfy.example.com.",
+  ntfyRate: "That's a lot of tests. Wait a few minutes.",
   groupExists: "There's already a group with that name.",
 };
 const small = { fontSize: "13px" } as const;
@@ -179,6 +186,10 @@ export default async function SettingsPage({ searchParams }: { searchParams: Pro
       <h2 id="alerts">Alerts</h2>
       <p className="muted" style={{ marginTop: 0, ...small }}>Checked every 15 minutes. Open alerts are on the Alerts page.</p>
       <AlertRules cfg={alerts} />
+
+      <h2 id="phone">Phone notifications</h2>
+      <p className="muted" style={{ marginTop: 0, ...small }}>New alerts on your phone, the moment they open.</p>
+      <PhoneNotifications tested={ok === "ntfyTest"} />
 
       <h2 id="groups">Groups</h2>
       <div className="card groups-card">
