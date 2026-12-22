@@ -3,8 +3,10 @@
 // resolved automatically once it clears. Nothing is pushed anywhere yet: alerts show in the admin
 // pages and at /api/admin/alerts (for a future phone app's native notifications).
 import type { AlertKind, AlertSettings } from "@prisma/client";
+import { backupStatus } from "./backups";
 import { db } from "./db";
 import { readStatus, reasonText } from "./network";
+import { isWindowsInstall } from "./updates";
 import { ownerLabel, possessive, userLabel } from "./users";
 
 const DAY = 86_400_000;
@@ -24,6 +26,8 @@ export const ALERT_DEFAULTS: AlertConfig = {
   idleDevices: true,
   idleDays: 3,
   streamsFull: false,
+  backupOld: true,
+  backupDays: 3,
 };
 
 /** Allowed range for each number setting (the settings form and the save action both use it). */
@@ -32,6 +36,7 @@ export const ALERT_LIMITS = {
   guideFailures: [1, 10],
   expiryDays: [1, 60],
   idleDays: [1, 60],
+  backupDays: [1, 60],
 } as const satisfies Partial<Record<keyof AlertConfig, readonly [number, number]>>;
 
 /** Settings from Admin -> Alerts; the defaults until they are first saved. */
@@ -144,6 +149,29 @@ async function detect(now: number, cfg: AlertConfig): Promise<Found[]> {
         title: `All streams were in use on ${s.name} (${ownerLabel(s.owner)})`,
         detail: s.streamsFullDetail ?? undefined,
         href: `/admin/sources/${s.id}`,
+      });
+    }
+  }
+
+  if (cfg.backupOld) {
+    const b = await backupStatus();
+    const age = b ? now - (b.okAt ?? b.since).getTime() : 0;
+    if (b && age >= cfg.backupDays * DAY) {
+      const log = isWindowsInstall()
+        ? "See TVTender.out.log (Start menu → TV Tender logs)."
+        : "On the server, in the TV Tender folder: docker compose logs backup";
+      found.push({
+        key: "backup",
+        kind: "BACKUP_OLD",
+        title: b.okAt ? `No backup for ${days(age)} days` : "TV Tender has no backups yet",
+        detail: b.okAt
+          ? `The last one that worked was ${date(b.okAt)}.${b.failedAt ? ` The last try, ${date(b.failedAt)}, failed: is the disk full?` : ""} ${log}`
+          : b.failedAt
+            ? `The last try, ${date(b.failedAt)}, failed: is the disk full? ${log}`
+            : isWindowsInstall()
+              ? log
+              : "Run the installer again (Settings → Updates has the command): it turns on nightly backups.",
+        href: "/admin/settings#about",
       });
     }
   }

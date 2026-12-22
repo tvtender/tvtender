@@ -126,6 +126,8 @@ is a few MB: guide listings are left out, because the next guide refresh rebuild
 `backups\config.json` is a copy of TV Tender's keys. Provider passwords in a backup are encrypted with them, so a
 backup can't be used without it.
 
+Admin → **Settings** shows the last backup, and an alert tells you when there's been none for 3 days.
+
 These backups protect against mistakes and bad updates, not against the PC's disk failing. **Copy the `backups`
 folder somewhere else now and then**: a USB stick, OneDrive, another PC. Only administrators can open
 `C:\ProgramData\TV Tender`, so Windows asks to **Continue** the first time you open it.

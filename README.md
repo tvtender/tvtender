@@ -129,6 +129,8 @@ makes one before every update, and `~/tvtender/backup.sh` makes one any time. Th
 Installed before 0.9.8? Run the installer again to get the nightly backups. If you had added `backup.sh` to your
 crontab, you can take that line out.
 
+Admin → Settings shows the last backup, and an alert tells you when there's been none for 3 days (Settings → Alerts).
+
 They protect against mistakes and bad updates, not against the disk failing. Copy the backups to another machine too, and **keep a copy of `.env` separately** (a password manager is
 ideal). Provider logins in the database are encrypted with `APP_SECRET` from `.env`: a backup restored
 without the same `.env` can't read them, and every playlist would have to be added again.

@@ -43,6 +43,10 @@ export function AlertRules({ cfg }: { cfg: Awaited<ReturnType<typeof alertSettin
       <Rule name="idleDevices" on={cfg.idleDevices}>
         <KindIcon kind="IDLE_DEVICE" /> A player hasn&apos;t connected for <Num name="idleDays" value={cfg.idleDays} /> days
       </Rule>
+      <Rule name="backupOld" on={cfg.backupOld}>
+        <KindIcon kind="BACKUP_OLD" /> There&apos;s been no working backup for <Num name="backupDays" value={cfg.backupDays} /> days
+        (switch it off if you back up another way)
+      </Rule>
       <Rule name="streamsFull" on={cfg.streamsFull}>
         <KindIcon kind="STREAMS_FULL" /> A player starts a channel while all of the subscription&apos;s streams are in use (the
         provider is asked after each start; streams in use then show on People)

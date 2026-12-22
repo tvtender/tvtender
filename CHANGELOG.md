@@ -2,6 +2,10 @@
 
 What changed in each release. Updating: run the installer again (see the README).
 
+## Unreleased
+
+- An alert when there's been no working backup for 3 days (Settings → Alerts: another number, or off if you back up another way), and Settings → About shows when the last one ran. Backups made by the backup container, the installer, `backup.sh` and the Windows version all count. If you installed before 0.9.8 and haven't run the installer since, this is the reminder: running it turns on nightly backups.
+
 ## 0.9.9 (2026-12-21)
 
 - **Set up your first TV:** Home now walks a new admin through it, one step at a time: playlist, channels, guide, person, TV, connect. Steps tick themselves off, a person and a TV can be added right there, and the card goes away once the first TV has connected (or with "Hide this"). It doesn't show on servers where a TV already connects (#58).

@@ -6,6 +6,7 @@ import { MessageBar } from "@/components/MessageBar";
 import { SubmitButton } from "@/components/SubmitButton";
 import { alertSettings } from "@/lib/alerts";
 import { requireAdmin } from "@/lib/auth";
+import { backupStatus } from "@/lib/backups";
 import { db } from "@/lib/db";
 import { matchedName } from "@/lib/epg/match";
 import { guideStatus } from "@/lib/epg/refresh";
@@ -43,7 +44,7 @@ const small = { fontSize: "13px" } as const;
 export default async function SettingsPage({ searchParams }: { searchParams: Promise<{ ok?: string; error?: string }> }) {
   await requireAdmin();
   const { ok, error } = await searchParams;
-  const [guide, alerts, groups, publicUrl, upd, net, tvApps] = await Promise.all([
+  const [guide, alerts, groups, publicUrl, upd, net, tvApps, backup] = await Promise.all([
     loadGuideSettings(),
     alertSettings(),
     db.userGroup.findMany({ orderBy: { name: "asc" }, include: { _count: { select: { users: true } } } }),
@@ -51,6 +52,7 @@ export default async function SettingsPage({ searchParams }: { searchParams: Pro
     updateState(),
     readStatus(),
     tvAppsOn(),
+    backupStatus(),
   ]);
 
   // Ignore words: how many channel names contain each (as text), with one example and how it now reads.
@@ -366,6 +368,13 @@ export default async function SettingsPage({ searchParams }: { searchParams: Pro
                 <th>Guide refresh</th>
                 <td>
                   every 12 hours · {status.running ? "running now" : `last ${status.lastRunAt ? timeAgo(status.lastRunAt) : "not since the app started"}`}
+                </td>
+              </tr>
+              <tr>
+                <th>Last backup</th>
+                <td>
+                  {backup?.okAt ? `${timeAgo(backup.okAt)} · ${backup.size}` : <span className="muted">none yet</span>}
+                  {backup?.failedAt && <span className="warn-text"> · the last try failed {timeAgo(backup.failedAt)}</span>}
                 </td>
               </tr>
               <tr><th>Alerts</th><td>checked every 15 minutes</td></tr>

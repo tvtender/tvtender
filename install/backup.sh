@@ -28,6 +28,12 @@ dump() { # the database, on stdout: directly in the backup container, through th
   fi
 }
 
+record() { # tells the app how it went (Settings → About, Alerts). Never fails a backup.
+  if [ -n "$inside" ]; then psql -q -c "$1"
+  else ${DOCKER:-docker} compose exec -T db sh -c 'psql -q -U "$POSTGRES_USER" -d "$POSTGRES_DB" -c "$1"' sh "$1"
+  fi > /dev/null 2>&1 || true
+}
+
 backup() {
   mkdir -p backups
   chmod 700 backups
@@ -35,6 +41,7 @@ backup() {
   if ! dump > "$f.tmp" || [ ! -s "$f.tmp" ]; then
     echo "$(stamp) backup FAILED" >&2
     rm -f "$f.tmp"
+    record "UPDATE \"BackupStatus\" SET \"failedAt\" = now() AT TIME ZONE 'utc'"
     return 1
   fi
   mv "$f.tmp" "$f"
@@ -43,6 +50,7 @@ backup() {
   if [ -n "$inside" ]; then chown "$(stat -c %u:%g "$script")" backups "$f"; fi
   # Keep the newest $KEEP dumps.
   ls -1t backups/tvtender-*.dump | tail -n +$((KEEP + 1)) | while read -r old; do rm -f -- "$old"; done
+  record "UPDATE \"BackupStatus\" SET \"okAt\" = now() AT TIME ZONE 'utc', \"okBytes\" = $(wc -c < "$f"), \"failedAt\" = NULL"
   echo "$(stamp) backup OK: $f ($(du -h "$f" | cut -f1))"
 }
 
