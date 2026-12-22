@@ -7,6 +7,8 @@ import { createPlaylistSource } from "../actions";
 import { logScan, scanOne } from "./actions";
 import { PlaylistScanner } from "./PlaylistScanner";
 
+export const metadata = { title: "Test playlists" };
+
 export default async function ScanPage() {
   await requireAdmin();
   const users = await db.user.findMany({

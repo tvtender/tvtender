@@ -7,7 +7,7 @@ function Rule({ name, on, children }: { name: string; on: boolean; children: Rea
   return (
     <label className="list-row rule">
       <input type="checkbox" className="switch" role="switch" name={name} defaultChecked={on} />
-      {children}
+      <span className="rule-text">{children}</span>
     </label>
   );
 }
@@ -17,10 +17,18 @@ function KindIcon({ kind }: { kind: keyof typeof ALERT_LOOK }) {
   return <Icon className={`tone-${tone}`} size={16} aria-hidden="true" />;
 }
 
+const UNITS: Record<keyof typeof ALERT_LIMITS, string> = {
+  sourceGraceHours: "Hours a provider may be down",
+  guideFailures: "Failed guide refreshes in a row",
+  expiryDays: "Days before a subscription expires",
+  idleDays: "Days a player hasn't connected",
+  backupDays: "Days without a working backup",
+};
+
 function Num({ name, value }: { name: keyof typeof ALERT_LIMITS; value: number }) {
   const [min, max] = ALERT_LIMITS[name];
   return (
-    <input name={name} type="number" min={min} max={max} defaultValue={value} required className="sm" style={{ width: 56, margin: 0 }} />
+    <input name={name} type="number" min={min} max={max} defaultValue={value} required aria-label={UNITS[name]} className="sm" style={{ width: 56, margin: 0 }} />
   );
 }
 

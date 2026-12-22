@@ -9,6 +9,8 @@ import { playerLogo } from "@/lib/logos";
 import { visibleChannelWhere } from "@/lib/player";
 import type { ListItem } from "./actions";
 
+export const metadata = { title: "Channels" };
+
 export const dynamic = "force-dynamic";
 
 export default async function PlayerChannelsPage({ params }: { params: Promise<{ id: string }> }) {

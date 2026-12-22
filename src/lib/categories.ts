@@ -19,7 +19,8 @@ export type CategoryGroupSummary = {
 };
 
 export function summarizeGroups(
-  cats: { name: string; hidden: boolean; count: number }[],
+  /** `count` channels, `hiddenChannels` of them hidden one by one. */
+  cats: { name: string; hidden: boolean; count: number; hiddenChannels?: number }[],
 ): CategoryGroupSummary[] {
   const map = new Map<string, CategoryGroupSummary>();
   for (const c of cats) {
@@ -33,7 +34,7 @@ export function summarizeGroups(
     g.channels += c.count;
     if (!c.hidden) {
       g.visibleCategories++;
-      g.visibleChannels += c.count;
+      g.visibleChannels += c.count - (c.hiddenChannels ?? 0);
     }
     if (g.sample.length < 4) g.sample.push(c.name);
   }

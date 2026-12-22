@@ -8,6 +8,8 @@ import { requireAdmin } from "@/lib/auth";
 import { checkAlertsNow } from "./actions";
 import { SubmitButton } from "@/components/SubmitButton";
 
+export const metadata = { title: "Alerts" };
+
 const NOTICES: Record<string, string> = { checked: "Checked just now." };
 
 export default async function AlertsPage({ searchParams }: { searchParams: Promise<{ ok?: string }> }) {

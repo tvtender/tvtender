@@ -27,6 +27,8 @@ import {
 } from "@/lib/network";
 import { switchNetwork } from "./actions";
 
+export const metadata = { title: "Network" };
+
 export const dynamic = "force-dynamic";
 
 const ERRORS: Record<string, string> = {

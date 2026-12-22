@@ -34,6 +34,14 @@ export function NavProgress() {
   // The new page is showing: done.
   useEffect(() => setPending(null), [path, query]);
 
+  // On a phone the top bar and a playlist's tabs scroll sideways: bring the current one into view.
+  useEffect(() => {
+    for (const row of document.querySelectorAll<HTMLElement>(".topbar nav, .page-tabs")) {
+      const tab = row.querySelector<HTMLElement>(".active");
+      if (tab) row.scrollLeft += tab.getBoundingClientRect().left - row.getBoundingClientRect().left - (row.clientWidth - tab.offsetWidth) / 2;
+    }
+  }, [path]);
+
   useEffect(() => {
     const onClick = (e: MouseEvent) => {
       if (e.button !== 0 || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;

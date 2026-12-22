@@ -20,6 +20,8 @@ import { isWindowsInstall, UPDATE_COMMAND, updateState, windowsSetupUrl } from "
 import { tvAppsOn } from "@/lib/tv-apps";
 import { checkUpdatesNow, saveAutoCheck, saveGuideSettings, saveTvApps } from "./actions";
 
+export const metadata = { title: "Settings" };
+
 const NOTICES: Record<string, [string, "success" | "info"]> = {
   guide: ["Guide settings saved. Every playlist is matched again within a minute or two; check Guide matches afterwards.", "success"],
   guideSame: ["No change to the guide settings.", "info"],
@@ -85,6 +87,7 @@ export default async function SettingsPage({ searchParams }: { searchParams: Pro
         <nav className="tabs" aria-label="Sections">
           <a href="#guide">Guide</a>
           <a href="#alerts">Alerts</a>
+          <a href="#phone">Phone</a>
           <a href="#groups">Groups</a>
           <a href="#network">Network</a>
           <a href="#apps">Apps</a>

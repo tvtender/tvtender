@@ -16,6 +16,8 @@ import { FeedPreviewCard } from "@/components/FeedPreview";
 import { SubmitButton } from "@/components/SubmitButton";
 import { duration, GuideProgress } from "@/components/GuideProgress";
 
+export const metadata = { title: "EPG" };
+
 export default async function GuidesPage({ searchParams }: { searchParams: Promise<{ ok?: string; error?: string; feed?: string }> }) {
   await requireAdmin();
   const { ok, error, feed } = await searchParams;
@@ -68,7 +70,7 @@ export default async function GuidesPage({ searchParams }: { searchParams: Promi
           </MessageBar>
         ) : (
           <MessageBar tone="success">
-            Guide refreshed {timeAgo(status.lastRunAt)} in {duration(status.lastRun.tookMs)}: all {status.lastRun.feeds} feeds OK. Players get it within about 15 minutes.
+            Guide refreshed {timeAgo(status.lastRunAt)} in {duration(status.lastRun.tookMs)}: {status.lastRun.feeds === 1 ? "the feed is OK" : `all ${status.lastRun.feeds} feeds are OK`}. Players get it within about 15 minutes.
           </MessageBar>
         )
       )}

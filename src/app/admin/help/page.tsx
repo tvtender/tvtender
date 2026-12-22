@@ -3,6 +3,8 @@ import { CalendarDays, CirclePause, Clock, ListVideo, Tv, Users } from "lucide-r
 import { Dot, Status } from "@/components/Status";
 import { requireAdmin } from "@/lib/auth";
 
+export const metadata = { title: "How to" };
+
 const ol = { margin: 0, paddingLeft: "1.3rem", display: "grid", gap: "6px" } as const;
 
 function Task({ title, children }: { title: string; children: React.ReactNode }) {

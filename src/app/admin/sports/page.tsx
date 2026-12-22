@@ -12,6 +12,8 @@ import { LEAGUES, LEAGUE_NAME, PRO } from "@/lib/sports-schedule";
 import { PRO_TEAM_LEAGUES, teamId, teamOptions, type ProTeamLeague } from "@/lib/team-logos";
 import { saveSportsSettings } from "./actions";
 
+export const metadata = { title: "Sports" };
+
 export const dynamic = "force-dynamic";
 
 const SHOWN_CHANNELS = 3;
@@ -130,7 +132,7 @@ export default async function SportsPage({ searchParams }: { searchParams: Promi
           {(games.length - live).toLocaleString()} in the next {SPORTS_HOURS} hours
         </span>
         {sources.length > 1 && source && (
-          <form method="get" style={{ marginLeft: "auto" }}>
+          <form method="get" style={{ marginLeft: "auto", minWidth: 0, maxWidth: "100%" }}>
             <AutoSubmitSelect
               name="source"
               value={source.id}
@@ -140,7 +142,7 @@ export default async function SportsPage({ searchParams }: { searchParams: Promi
           </form>
         )}
       </div>
-      <p className="hint">
+      <p className="hint" style={{ marginBottom: 12 }}>
         Games from ESPN&apos;s schedule, with the channels on {source ? <strong>{source.name}</strong> : "this playlist"} that show them
         (from the TV guide and event channel names). College games are listed only when a channel shows them. Times are in your
         time zone.

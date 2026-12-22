@@ -13,6 +13,8 @@ import { serviceStatus, timeAgo } from "@/lib/status";
 import { createPlaylistSource, createSource } from "./actions";
 import { userLabel } from "@/lib/users";
 
+export const metadata = { title: "Playlists" };
+
 const ERRORS: Record<string, string> = {
   owner: "That person doesn't exist any more.",
   urls: "Enter at least one server URL (one per line).",

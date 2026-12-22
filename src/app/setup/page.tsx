@@ -5,6 +5,8 @@ import { db } from "@/lib/db";
 import { completeSetup } from "./actions";
 import { Brand } from "@/components/Brand";
 
+export const metadata = { title: "First setup" };
+
 export const dynamic = "force-dynamic";
 
 const ERRORS: Record<string, string> = {

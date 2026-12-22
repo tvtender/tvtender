@@ -82,7 +82,7 @@ export default async function SourcePlayers({
           {source.owner && (
             <>
               {" "}They belong to {userLabel(source.owner)}
-              {source.owner.passwordHash ? " (also on their Account page)" : ""}; the provider allows {source.maxConnections ?? "?"} stream(s) at once.
+              {source.owner.passwordHash ? " (also on their Account page)" : ""}; the provider allows {source.maxConnections ?? "?"} {source.maxConnections === 1 ? "stream" : "streams"} at once.
             </>
           )}
         </p>
@@ -217,7 +217,7 @@ export default async function SourcePlayers({
         ) : (
           <form action={createPlayerLogin} className="inline" style={{ marginTop: "8px" }}>
             <input type="hidden" name="sourceId" value={id} />
-            <input name="name" placeholder="e.g. Living room TiviMate" maxLength={60} aria-label="Player name" />
+            <input name="name" placeholder="e.g. Living room TV" maxLength={60} aria-label="Player name" />
             <SubmitButton className="secondary" pendingText="Adding…">+ Add player</SubmitButton>
           </form>
         )}

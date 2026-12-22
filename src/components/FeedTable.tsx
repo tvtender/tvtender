@@ -3,6 +3,7 @@ import { deleteFeed, editFeed, moveFeedUp, toggleFeed } from "@/app/admin/guides
 import { Menu } from "@/components/Menu";
 import { Status } from "@/components/Status";
 import { SubmitButton } from "@/components/SubmitButton";
+import { hideLogin } from "@/lib/hide-login";
 
 export type FeedRowData = {
   id: string;
@@ -59,7 +60,7 @@ export function FeedTable({ feeds, editing, page }: { feeds: FeedRowData[]; edit
           )}
           <span className="feed-name">
             <strong>{e.url ? e.name : "Provider guide"}</strong>
-            <span className="muted feed-url" title={e.url ?? undefined}>{e.url ?? "xmltv.php"}</span>
+            <span className="muted feed-url" title={e.url ? hideLogin(e.url) : undefined}>{e.url ? hideLogin(e.url) : "xmltv.php"}</span>
             {e.lastError && <span className="error feed-url" title={e.lastError}>{e.lastError}</span>}
           </span>
           <span className="spacer" />

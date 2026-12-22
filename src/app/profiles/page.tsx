@@ -5,6 +5,8 @@ import { db } from "@/lib/db";
 import { logout } from "../actions";
 import { createProfile, selectProfile } from "./actions";
 
+export const metadata = { title: "Profiles" };
+
 const ERRORS: Record<string, string> = {
   name: "Enter a profile name.",
   limit: "You've reached the maximum of 5 profiles.",

@@ -29,6 +29,8 @@ import { allowSignIn, createManagedUser, createUser, deleteUser, removeSignIn, r
 import { SubmitButton } from "@/components/SubmitButton";
 import { streamsInUse } from "@/lib/streams";
 
+export const metadata = { title: "People" };
+
 const ERRORS: Record<string, string> = {
   email: "Enter a valid email address.",
   name: "Enter a name.",
@@ -229,7 +231,7 @@ export default async function PeoplePage({
           </div>
         )}
       {sec.users.length === 0 && <p className="empty card">Nobody in {sec.name} yet. Pick it in the Group dropdown on a person's card.</p>}
-      <div style={{ display: "grid", gap: "12px" }}>
+      <div style={{ display: "grid", gap: "12px", gridTemplateColumns: "minmax(0, 1fr)" }}>
         {sec.users.map((u) => {
           const signIn = u.passwordHash != null;
           const isSelf = u.id === admin.userId;
@@ -253,7 +255,7 @@ export default async function PeoplePage({
                     <div className="person-name">
                       <div className="person-title">
                         <h2>{label}</h2>
-                        {u.name && u.email && <span className="muted" style={small}>{u.email}</span>}
+                        {u.name && u.email && <span className="muted" style={{ ...small, overflowWrap: "anywhere" }}>{u.email}</span>}
                         {u.role === "ADMIN" && <span className="badge admin">admin</span>}
                         {u.disabled && <Status tone="neutral" icon={CirclePause} label="Disabled" />}
                       </div>

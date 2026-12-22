@@ -9,6 +9,8 @@ import { turnstileSiteKey } from "@/lib/turnstile";
 import { login } from "./actions";
 import { SubmitButton } from "@/components/SubmitButton";
 
+export const metadata = { title: "Sign in" };
+
 const ERRORS: Record<string, string> = {
   invalid: "Wrong email or password.",
   rate: "Too many attempts. Try again in 15 minutes.",

@@ -14,6 +14,8 @@ import { possessive, userLabel } from "@/lib/users";
 import { updateState } from "@/lib/updates";
 import { MessageBar } from "@/components/MessageBar";
 
+export const metadata = { title: "Home" };
+
 const statusSelect = {
   id: true,
   name: true,
@@ -202,7 +204,7 @@ export default async function AdminHome() {
               return (
                 <div key={s.id} style={line}>
                   <SourceStatus st={st} expiresAt={s.expiresAt} enabled={s.enabled} warnDays={expiryDays} iconOnly />
-                  <Link href={`/admin/sources/${s.id}`} style={{ fontWeight: 600, minWidth: 90 }}>{s.name}</Link>
+                  <Link href={`/admin/sources/${s.id}`} style={{ fontWeight: 600, minWidth: 90, maxWidth: "calc(100% - 28px)" }}>{s.name}</Link>
                   <span style={small}>
                     {s.owner ? (
                       <Link href={`/admin/users#user-${s.owner.id}`}>{userLabel(s.owner)}</Link>
@@ -226,8 +228,10 @@ export default async function AdminHome() {
 
       <p className="muted" style={{ marginTop: "12px", fontSize: "13px" }}>
         {people.length} {people.length === 1 ? "person" : "people"} · {playlists.length} playlist{playlists.length === 1 ? "" : "s"} ·{" "}
-        {channels.toLocaleString()} channels · {programs.toLocaleString()} guide entries · last sync{" "}
-        {lastSync ? `${lastSync.type.toLowerCase()} ${lastSync.status.toLowerCase()} ${timeAgo(lastSync.startedAt)}` : "never"}
+        {channels.toLocaleString()} channels · {programs.toLocaleString()} guide entries ·{" "}
+        {!lastSync
+          ? "nothing synced yet"
+          : `last ${lastSync.type === "EPG" ? "guide" : "channel"} update ${timeAgo(lastSync.startedAt)}${lastSync.status === "ERROR" ? " (failed)" : lastSync.status === "RUNNING" ? " (running)" : ""}`}
       </p>
     </>
   );
