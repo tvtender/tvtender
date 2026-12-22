@@ -2,10 +2,10 @@
 
 What changed in each release. Updating: run the installer again (see the README).
 
-## Unreleased
+## 0.9.9 (2026-12-21)
 
-- **Set up your first TV:** Home now walks a new admin through it, one step at a time: playlist, channels, guide, person, TV, connect. Steps tick themselves off, a person and a TV can be added right there, and the card goes away once the first TV has connected (or with "Hide this"). It doesn't show on servers where a TV already connects.
-- **Setup link for a TV:** a page for the phone of whoever is at the TV, opened from a link or QR code, without signing in. They pick the TV's app (TiviMate, IPTV Smarters, TV Tender Player or another) and get the steps with everything to type in. On People, open a player's details and click Create setup link. The link is as good as that TV's login: it stops working when the TV connects, after 7 days, or when you cancel it (#9).
+- **Set up your first TV:** Home now walks a new admin through it, one step at a time: playlist, channels, guide, person, TV, connect. Steps tick themselves off, a person and a TV can be added right there, and the card goes away once the first TV has connected (or with "Hide this"). It doesn't show on servers where a TV already connects (#58).
+- **Setup link for a TV:** a page for the phone of whoever is at the TV, opened from a link or QR code, without signing in. They pick the TV's app (TiviMate, IPTV Smarters, TV Tender Player or another) and get the steps with everything to type in. On People, open a player's details and click Create setup link. The link is as good as that TV's login: it stops working when the TV connects, after 7 days, or when you cancel it (#9, #58).
 - If you use your own Caddy with an access log, take the new `log` filter from `install/Caddyfile.example`: it keeps the keys of setup links out of the log.
 
 ## 0.9.8 (2026-12-21)
