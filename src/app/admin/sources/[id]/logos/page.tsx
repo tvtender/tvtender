@@ -11,6 +11,7 @@ import { db } from "@/lib/db";
 import { iptvOrgEnabled } from "@/lib/iptv-org";
 import { libraryEnabled, playerLogo } from "@/lib/logos";
 import { visibleChannelWhere } from "@/lib/player";
+import { withCategory } from "@/lib/with-category";
 import { setChannelLogo, setPreferFreeLogos } from "../../logo-actions";
 import { SubmitButton } from "@/components/SubmitButton";
 
@@ -42,7 +43,7 @@ export default async function LogosPage({
 
   const source = await db.source.findUnique({ where: { id }, select: { id: true, name: true, preferFreeLogos: true } });
   if (!source) notFound();
-  const channels = await db.channel.findMany({
+  const channels = await withCategory(id, db.channel.findMany({
     where: visibleChannelWhere(id),
     orderBy: [{ sortOrder: "asc" }, { id: "asc" }],
     select: {
@@ -55,9 +56,9 @@ export default async function LogosPage({
       guideLogo: true,
       teamLogo: true,
       logoOverride: true,
-      category: { select: { name: true } },
+      categoryId: true,
     },
-  });
+  }));
 
   const prefer = source.preferFreeLogos;
   const counts = { missing: 0, provider: 0, free: 0, override: 0 };

@@ -1,6 +1,7 @@
 // M3U playlist for players that don't speak the Xtream API. Stream URLs point at this server's
 // /live/... redirect, so a provider domain change never requires re-downloading the playlist.
-import { OUTPUT_SELECT, listedChannels, type OutputChannel } from "@/lib/channel-list";
+import { addCategory, categoriesById, type CategoryRef } from "@/lib/with-category";
+import { after, LIST_SELECT, listedChannels, type OutputChannel } from "@/lib/channel-list";
 import { db } from "@/lib/db";
 import { guideId, playerChannelName } from "@/lib/epg/serve";
 import { playerLogo } from "@/lib/logos";
@@ -56,7 +57,8 @@ export async function GET(req: Request) {
 
   const where = visibleChannelWhere(ctx.source.id);
   const enc = new TextEncoder();
-  let cursor: string | undefined;
+  let last: { id: string; sortOrder: number } | undefined;
+  let categories: Map<string, CategoryRef> | undefined;
   let started = false;
   const body = new ReadableStream<Uint8Array>({
     async pull(controller) {
@@ -64,18 +66,16 @@ export async function GET(req: Request) {
         started = true;
         controller.enqueue(enc.encode(head));
       }
-      const rows = await db.channel.findMany({
-        where,
-        orderBy: [{ sortOrder: "asc" }, { id: "asc" }],
-        take: PAGE,
-        ...(cursor ? { cursor: { id: cursor }, skip: 1 } : {}),
-        select: OUTPUT_SELECT,
-      });
+      categories ??= await categoriesById(ctx.source.id);
+      const rows = addCategory(
+        await db.channel.findMany({ where: after(where, last), orderBy: [{ sortOrder: "asc" }, { id: "asc" }], take: PAGE, select: LIST_SELECT }),
+        categories,
+      );
       let chunk = "";
       for (const c of rows) chunk += entry(c, c.number, c.category?.name ?? "Other");
       if (chunk) controller.enqueue(enc.encode(chunk));
       if (rows.length < PAGE) controller.close();
-      else cursor = rows[rows.length - 1].id;
+      else last = rows[rows.length - 1];
     },
   });
 

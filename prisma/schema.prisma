@@ -300,7 +300,6 @@ model Channel {
   @@unique([sourceId, streamId])
   @@unique([sourceId, hubId])
   @@index([sourceId, categoryId])
-  @@index([epgChannelId])
 }
 
 // ---------- Guide ----------

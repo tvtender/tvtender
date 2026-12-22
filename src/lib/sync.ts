@@ -6,7 +6,7 @@ import { removeStaleVodCategories, syncVodCategories, type VodSyncResult } from 
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { decryptSecret, encryptSecret } from "./crypto";
-import { db } from "./db";
+import { db, refreshStats } from "./db";
 import { downloadTo } from "./epg/xmltv";
 import { addressSecrets, redactLogin } from "./redact";
 import { PlaylistError, readPlaylist, streamIdFor, type PlaylistEntry } from "./m3u";
@@ -217,7 +217,10 @@ function hubIdFor(streamId: number, ids: IdState): number {
 
 /**
  * Upserts channels by (source, stream id). Admin edits (displayName, hidden, number, epgOverride)
- * and the player id (hubId) are kept.
+ * and the player id (hubId) are kept. A channel that is just as it was isn't written again: a sync usually finds
+ * nothing new, and rewriting tens of thousands of rows for that bloats the table. So "lastSeenAt" is when a channel
+ * was last changed, not listed; what the provider listed is in SyncResult.seen. Playlist (M3U) channels are always
+ * written: their encrypted address differs every time.
  */
 async function upsertChannels(sourceId: string, rows: ChannelRow[], ids: IdState) {
   if (!rows.length) return;
@@ -235,7 +238,21 @@ async function upsertChannels(sourceId: string, rows: ChannelRow[], ids: IdState
       "categoryId" = EXCLUDED."categoryId", "name" = EXCLUDED."name", "logo" = EXCLUDED."logo",
       "epgChannelId" = EXCLUDED."epgChannelId", "sortOrder" = EXCLUDED."sortOrder",
       "tvArchive" = EXCLUDED."tvArchive", "tvArchiveDays" = EXCLUDED."tvArchiveDays",
-      "streamUrlEnc" = EXCLUDED."streamUrlEnc", "lastSeenAt" = now()`;
+      "streamUrlEnc" = EXCLUDED."streamUrlEnc", "lastSeenAt" = now()
+    WHERE EXCLUDED."streamUrlEnc" IS NOT NULL
+      OR ("Channel"."categoryId", "Channel"."name", "Channel"."logo", "Channel"."epgChannelId", "Channel"."sortOrder",
+          "Channel"."tvArchive", "Channel"."tvArchiveDays")
+         IS DISTINCT FROM
+         (EXCLUDED."categoryId", EXCLUDED."name", EXCLUDED."logo", EXCLUDED."epgChannelId", EXCLUDED."sortOrder",
+          EXCLUDED."tvArchive", EXCLUDED."tvArchiveDays")`;
+}
+
+/** Ids of a source's channels that this sync didn't list. */
+async function unlistedChannels(sourceId: string, seen: Set<number>): Promise<string[]> {
+  const rows = await db.$queryRaw<{ id: string }[]>`
+    SELECT c.id FROM "Channel" c WHERE c."sourceId" = ${sourceId}
+      AND NOT EXISTS (SELECT 1 FROM unnest(${[...seen]}::int[]) AS s(id) WHERE s.id = c."streamId")`;
+  return rows.map((r) => r.id);
 }
 
 type SyncResult = {
@@ -244,6 +261,8 @@ type SyncResult = {
   skipped: number;
   note?: string;
   created: Set<number>;
+  /** Provider ids of every channel this sync stored or found stored. */
+  seen: Set<number>;
   /** Xtream only: the film and series categories that were read. */
   vod?: VodSyncResult;
 };
@@ -267,14 +286,18 @@ const RELINK_KEYS: ((c: RelinkCandidate) => string | null)[] = [
  * player id (hubId) and admin edits, so favourites and channel lists on devices keep working.
  * Returns how many were re-linked, and the names of old channels with more than one possible match.
  */
-async function relinkChannels(sourceId: string, startedAt: Date, created: Set<number>) {
+async function relinkChannels(sourceId: string, seen: Set<number>, created: Set<number>) {
   if (!created.size) return { relinked: 0, ambiguous: [] as string[] };
   const select = { id: true, name: true, epgChannelId: true, category: { select: { name: true } } } as const;
-  const stale = await db.channel.findMany({ where: { sourceId, lastSeenAt: { lt: startedAt } }, select });
-  if (!stale.length) return { relinked: 0, ambiguous: [] as string[] };
-  const fresh = (
-    await db.channel.findMany({
-      where: { sourceId, lastSeenAt: { gte: startedAt } },
+  const staleIds = await unlistedChannels(sourceId, seen);
+  if (!staleIds.length) return { relinked: 0, ambiguous: [] as string[] };
+  const stale: RelinkCandidate[] = [];
+  for (let i = 0; i < staleIds.length; i += BATCH) stale.push(...(await db.channel.findMany({ where: { id: { in: staleIds.slice(i, i + BATCH) } }, select })));
+  const newIds = [...created];
+  const fresh = [];
+  for (let i = 0; i < newIds.length; i += BATCH) {
+    fresh.push(...(await db.channel.findMany({
+      where: { sourceId, streamId: { in: newIds.slice(i, i + BATCH) } },
       select: {
         ...select,
         streamId: true,
@@ -285,8 +308,8 @@ async function relinkChannels(sourceId: string, startedAt: Date, created: Set<nu
         tvArchive: true,
         tvArchiveDays: true,
       },
-    })
-  ).filter((c) => created.has(c.streamId));
+    })));
+  }
 
   type Fresh = (typeof fresh)[number];
   const pairs: { oldId: string; next: Fresh }[] = [];
@@ -391,6 +414,7 @@ async function syncXtream(
     // Channels: streamed, deduped by stream_id, upserted 1000 at a time.
     const ids = await loadIdState(sourceId);
     const seenStreams = new Set<number>();
+    const kept = new Set<number>(); // of those, the ones that are stored (their category is imported)
     let batch: ChannelRow[] = [];
     let written = 0;
     let position = 0;
@@ -413,6 +437,7 @@ async function syncXtream(
         position++;
         return;
       }
+      kept.add(id);
       const d = Number(s.tv_archive_duration);
       batch.push({
         categoryId,
@@ -430,7 +455,7 @@ async function syncXtream(
     });
     await flush();
     await counter.save(sourceId);
-    return { channels: written, categories: catRows.length, skipped, created: ids.created, vod };
+    return { channels: written, categories: catRows.length, skipped, created: ids.created, seen: kept, vod };
   });
 }
 
@@ -520,6 +545,7 @@ async function syncPlaylist(
       skipped,
       note: skippedVod ? `skipped ${skippedVod.toLocaleString()} movies/series` : undefined,
       created: ids.created,
+      seen: used,
     };
   } finally {
     await rm(dir, { recursive: true, force: true }).catch(() => {});
@@ -555,9 +581,12 @@ export async function syncChannels(sourceId: string, acceptShort = false): Promi
 
     // Channels the provider re-id'd keep their row and player id; then remove what it no longer lists
     // (only after a complete, successful download).
-    const link = await relinkChannels(sourceId, startedAt, r.created);
-    const removedChannels = await db.channel.deleteMany({ where: { sourceId, lastSeenAt: { lt: startedAt } } });
+    const link = await relinkChannels(sourceId, r.seen, r.created);
+    const removedChannels = await db.$executeRaw`
+      DELETE FROM "Channel" c WHERE c."sourceId" = ${sourceId}
+        AND NOT EXISTS (SELECT 1 FROM unnest(${[...r.seen]}::int[]) AS s(id) WHERE s.id = c."streamId")`;
     const removedCategories = await db.category.deleteMany({ where: { sourceId, lastSeenAt: { lt: startedAt } } });
+    await refreshStats("channels");
     const removedVodCategories = await removeStaleVodCategories(sourceId, r.vod?.kinds ?? [], startedAt);
     const carried = await applyPendingFixes(sourceId).catch((err) => (console.error("[fixes]", err), null));
     // Players' own lists: channels that came back, or a list waiting for this playlist's channels after a move.
@@ -570,7 +599,7 @@ export async function syncChannels(sourceId: string, acceptShort = false): Promi
       channels: r.channels,
       categories: r.categories,
       skipped: r.skipped,
-      removedChannels: removedChannels.count,
+      removedChannels,
       removedCategories: removedCategories.count,
       removedVodCategories,
       relinked: link.relinked,

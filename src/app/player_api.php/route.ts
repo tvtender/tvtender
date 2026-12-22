@@ -3,7 +3,8 @@ import { db } from "@/lib/db";
 import { guideId, playerChannelName, shortEpg } from "@/lib/epg/serve";
 import { playerLogo } from "@/lib/logos";
 import { recordDownload } from "@/lib/activity";
-import { OUTPUT_SELECT, listedChannels, listedGroups, type OutputChannel } from "@/lib/channel-list";
+import { addCategory, categoriesById, type CategoryRef } from "@/lib/with-category";
+import { after, LIST_SELECT, listedChannels, listedGroups, type OutputChannel } from "@/lib/channel-list";
 import { authenticatePlayer, loginProblemResponse, noStore, playerChannelWhere, publicUrl, visibleChannelWhere, type PlayerContext } from "@/lib/player";
 import { savePlaybackReport } from "@/lib/playback";
 import { evaluateAlerts } from "@/lib/alerts";
@@ -116,7 +117,8 @@ function liveStreams(ctx: PlayerContext, categoryExtId: string | null) {
     ...(categoryExtId ? { category: { is: { extId: categoryExtId, hidden: false } } } : {}),
   };
   const enc = new TextEncoder();
-  let cursor: string | undefined;
+  let last: { id: string; sortOrder: number } | undefined;
+  let categories: Map<string, CategoryRef> | undefined;
   let index = 0;
   let first = true;
   let done = false;
@@ -127,14 +129,12 @@ function liveStreams(ctx: PlayerContext, categoryExtId: string | null) {
     async pull(controller) {
       if (done) return;
       ids ??= await tvIdOverrides(ctx.login.id, ctx.source.id);
+      categories ??= await categoriesById(ctx.source.id);
       if (first) controller.enqueue(enc.encode("["));
-      const rows = await db.channel.findMany({
-        where,
-        orderBy: [{ sortOrder: "asc" }, { id: "asc" }],
-        take: PAGE,
-        ...(cursor ? { cursor: { id: cursor }, skip: 1 } : {}),
-        select: OUTPUT_SELECT,
-      });
+      const rows = addCategory(
+        await db.channel.findMany({ where: after(where, last), orderBy: [{ sortOrder: "asc" }, { id: "asc" }], take: PAGE, select: LIST_SELECT }),
+        categories,
+      );
       const parts: string[] = [];
       for (const c of rows) {
         index++;
@@ -147,7 +147,7 @@ function liveStreams(ctx: PlayerContext, categoryExtId: string | null) {
         controller.close();
         done = true;
       } else {
-        cursor = rows[rows.length - 1].id;
+        last = rows[rows.length - 1];
       }
     },
   });

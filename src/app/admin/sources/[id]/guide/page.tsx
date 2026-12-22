@@ -16,6 +16,7 @@ import { loadGuideSettings } from "@/lib/guide-settings";
 import { feedsForSource } from "@/lib/epg/refresh";
 import { WATCHED_DAYS, recentPlays } from "@/lib/epg/watched";
 import { visibleChannelWhere } from "@/lib/player";
+import { withCategory } from "@/lib/with-category";
 import { Status } from "@/components/Status";
 import { timeAgo } from "@/lib/status";
 import { SubmitButton } from "@/components/SubmitButton";
@@ -65,7 +66,7 @@ export default async function GuideMatchPage({
   if (!source) notFound();
 
   const [channels, feeds, plays, hiddenChannels] = await Promise.all([
-    db.channel.findMany({
+    withCategory(id, db.channel.findMany({
       where: visibleChannelWhere(id),
       orderBy: [{ sortOrder: "asc" }, { id: "asc" }],
       select: {
@@ -76,9 +77,9 @@ export default async function GuideMatchPage({
         epgMatchFeedId: true,
         epgMatchHow: true,
         epgOverride: true,
-        category: { select: { name: true } },
+        categoryId: true,
       },
-    }),
+    })),
     feedsForSource(id),
     recentPlays(id),
     // Hidden one by one, from this page. Whole categories are hidden on the Categories tab.

@@ -3,6 +3,7 @@
 // Nothing is downloaded, stored or served by TV Tender. Only lists are fetched, once a day: the
 // library's file names (one GitHub API call) and iptv-org's channel and logo lists.
 import { db } from "./db";
+import { withCategory } from "./with-category";
 import { iptvOrg, iptvOrgEnabled, type IptvOrgIndex } from "./iptv-org";
 import { compact } from "./names";
 import { matchTeamLogo } from "./team-logos";
@@ -233,7 +234,7 @@ const BATCH = 1000;
 
 /** Recomputes library and guide logos for a source's visible channels; writes only what changed. */
 export async function refreshLogos(sourceId: string, visibleWhere: object) {
-  const channels = await db.channel.findMany({
+  const channels = await withCategory(sourceId, db.channel.findMany({
     where: visibleWhere,
     select: {
       id: true,
@@ -245,9 +246,9 @@ export async function refreshLogos(sourceId: string, visibleWhere: object) {
       orgLogo: true,
       guideLogo: true,
       teamLogo: true,
-      category: { select: { name: true } },
+      categoryId: true,
     },
-  });
+  }));
 
   // Guide icons for the matched channels, feed by feed.
   const icons = new Map<string, string>();
