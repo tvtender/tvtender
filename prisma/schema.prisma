@@ -471,6 +471,7 @@ enum AlertKind {
   MIRROR_DOWN
   STREAMS_FULL
   NETWORK_UNDONE
+  BACKUP_OLD
 }
 
 /// Admin alerts (src/lib/alerts.ts). One row per problem: opened when first detected, updated while it
@@ -507,7 +508,21 @@ model AlertSettings {
   idleDays         Int      @default(3)
   /// After each channel start, ask the provider how many streams are in use; alert when all are. Off by default.
   streamsFull      Boolean  @default(false)
+  /// No backup that worked for this many days.
+  backupOld        Boolean  @default(true)
+  backupDays       Int      @default(3)
   updatedAt        DateTime @updatedAt
+}
+
+/// The last backup, reported by install/backup.sh and windows/launcher.mjs (not by the app). A single row (id 1).
+model BackupStatus {
+  id       Int       @id @default(1)
+  /// When this server started keeping track: until a first backup, the alert counts from here.
+  since    DateTime  @default(now())
+  okAt     DateTime?
+  okBytes  BigInt?
+  /// The last try, when it failed; cleared by one that works.
+  failedAt DateTime?
 }
 
 model SyncLog {

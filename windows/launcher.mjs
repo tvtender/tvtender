@@ -61,6 +61,10 @@ const dumps = () => (existsSync(BACKUPS) ? readdirSync(BACKUPS).filter((n) => /^
 const stampOf = (d) => [d.getFullYear(), d.getMonth() + 1, d.getDate()].map((n) => String(n).padStart(2, "0")).join("") +
   "-" + [d.getHours(), d.getMinutes(), d.getSeconds()].map((n) => String(n).padStart(2, "0")).join("");
 
+// Tells the app how it went (Settings → About, Alerts). Before the first migration there's no table: ignored.
+const recordBackup = (set) => spawnSync(bin("psql"), ["-h", "127.0.0.1", "-p", String(cfg.pgPort), "-U", "tvtender", "-d", "tvtender", "-q", "-c",
+  `UPDATE "BackupStatus" SET ${set}`], { env: pgEnv, windowsHide: true, stdio: "ignore" });
+
 function backup() {
   mkdirSync(BACKUPS, { recursive: true });
   // A dump cut short (the PC shut down mid-way) leaves a .tmp behind.
@@ -77,12 +81,14 @@ function backup() {
       if (code !== 0 || size === 0) {
         rmSync(file + ".tmp", { force: true });
         log(`backup FAILED (${code}): ${err.trim()}`);
+        recordBackup(`"failedAt" = now() AT TIME ZONE 'utc'`);
         return resolve(false);
       }
       renameSync(file + ".tmp", file);
       copyFileSync(CONFIG, join(BACKUPS, "config.json"));
       const all = dumps();
       for (const old of all.slice(0, Math.max(0, all.length - KEEP))) rmSync(join(BACKUPS, old), { force: true });
+      recordBackup(`"okAt" = now() AT TIME ZONE 'utc', "okBytes" = ${size}, "failedAt" = NULL`);
       log(`backup OK: ${file} (${(size / 1048576).toFixed(1)} MB), keeping the newest ${KEEP}`);
       resolve(true);
     });

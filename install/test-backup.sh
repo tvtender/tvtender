@@ -7,8 +7,9 @@ tmp=$(mktemp -d)
 trap 'rm -rf "$tmp"' EXIT
 cp "$here/backup.sh" "$tmp/"
 mkdir "$tmp/bin" "$tmp/backups"
-printf '#!/bin/sh\n[ ! -e "%s/broken" ] || { echo partial; exit 1; }\necho dump\n' "$tmp" > "$tmp/bin/docker"
-cp "$tmp/bin/docker" "$tmp/bin/pg_dump"; chmod +x "$tmp/bin/"*
+# The stand-ins note what the app would be told.
+printf '#!/bin/sh\ncase "$*" in *BackupStatus*) echo "$*" >> "%s/told"; exit 0 ;; esac\n[ ! -e "%s/broken" ] || { echo partial; exit 1; }\necho dump\n' "$tmp" "$tmp" > "$tmp/bin/docker"
+cp "$tmp/bin/docker" "$tmp/bin/pg_dump"; cp "$tmp/bin/docker" "$tmp/bin/psql"; chmod +x "$tmp/bin/"*
 PATH="$tmp/bin:$PATH"; export PATH
 fails=0; n=0
 check() { n=$((n + 1)); what="$1"; shift; if "$@"; then :; else fails=$((fails + 1)); echo "FAIL: $what"; fi; }
@@ -29,12 +30,14 @@ check "at 03:15 a new one is due" run --due 03 15
 rm -f "$tmp"/backups/*
 i=10; while [ $i -lt 30 ]; do : > "$tmp/backups/tvtender-202601$i-000000.dump"; touch -d "@$((1700000000 + i * 86400))" "$tmp/backups/tvtender-202601$i-000000.dump"; i=$((i + 1)); done
 check "a backup by hand works" run > /dev/null
+check "the app is told it worked, with the size" grep -q 'okBytes" = 5,' "$tmp/told"
 check "14 are kept" test "$(count)" = 14
 check "the oldest went" no test -e "$tmp/backups/tvtender-20260110-000000.dump"
 check "the backup container's way works" run --inside > /dev/null
 : > "$tmp/broken"
 before=$(count)
 check "a failed dump is reported" no run 2> /dev/null
+check "the app is told it failed" grep -q 'SET "failedAt" = now()' "$tmp/told"
 check "and leaves nothing behind" test "$(ls "$tmp/backups" | wc -l | tr -d ' ')" = "$before"
 check "unknown options are refused" no run --bogus 2> /dev/null
 

@@ -65,6 +65,12 @@ jobs:
           # Ours to read and delete, although the container is root; and it can't see .env.
           test "$(stat -c %U:%a "$f")" = "$(id -un):600"
           if docker compose exec -T backup sh -c 'ls /tvtender/.env' 2>/dev/null; then echo "backup container sees .env"; exit 1; fi
+          # The app is told, from the container and from a run by hand.
+          told() { docker compose exec -T db sh -c 'psql -U "$POSTGRES_USER" -d "$POSTGRES_DB" -tAc "select \"okBytes\" from \"BackupStatus\""'; }
+          test "$(told)" = "$(stat -c %s "$f")"
+          docker compose exec -T db sh -c 'psql -U "$POSTGRES_USER" -d "$POSTGRES_DB" -qc "update \"BackupStatus\" set \"okBytes\" = 1"'
+          sleep 1; ./backup.sh
+          test "$(told)" = "$(stat -c %s "$(ls -1t backups/tvtender-*.dump | head -n 1)")"
           # The README's restore works with it.
           docker compose exec -T db sh -c 'createdb -U "$POSTGRES_USER" restored'
           docker compose exec -T db sh -c 'pg_restore -U "$POSTGRES_USER" -d restored --no-owner --exit-on-error' < "$f"

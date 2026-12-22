@@ -47,6 +47,9 @@ try {
   $env:TVT_DATA = $data
   & (Join-Path $app "node\node.exe") (Join-Path $app "launcher.mjs") --backup
   Check "backup now: a dump and config.json in backups" { (Get-ChildItem "$data\backups" -Filter "tvtender-*.dump").Count -ge 1 -and (Test-Path "$data\backups\config.json") }
+  $env:PGPASSWORD = $c.postgresPassword
+  $told = & (Join-Path $app "pgsql\bin\psql.exe") -h 127.0.0.1 -p $c.pgPort -U tvtender -d tvtender -tAc 'select "okBytes" from "BackupStatus"'
+  Check "the app knows about the backup ($told bytes)" { [int64]"0$told" -gt 0 }
   $dump = (Get-ChildItem "$data\backups" -Filter "tvtender-*.dump" | Sort-Object Name | Select-Object -Last 1).FullName
   Set-Content -Encoding ascii (Join-Path $logs "not-a-backup.dump") "hello"
   & pwsh -NoProfile -File (Join-Path $app "restore.ps1") (Join-Path $logs "not-a-backup.dump") 2>&1 | Write-Host

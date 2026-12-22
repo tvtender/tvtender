@@ -1,6 +1,6 @@
 import Link from "next/link";
 import type { Alert } from "@prisma/client";
-import { CircleAlert, CircleCheck, Clock, Moon, Server, TriangleAlert, Tv, Undo2, Users, type LucideIcon } from "lucide-react";
+import { CircleAlert, CircleCheck, Clock, DatabaseBackup, Moon, Server, TriangleAlert, Tv, Undo2, Users, type LucideIcon } from "lucide-react";
 import { timeAgo } from "@/lib/status";
 import type { Tone } from "./Status";
 
@@ -12,6 +12,7 @@ export const ALERT_LOOK: Record<Alert["kind"], { tone: Tone; icon: LucideIcon }>
   MIRROR_DOWN: { tone: "warning", icon: Server },
   STREAMS_FULL: { tone: "warning", icon: Users },
   NETWORK_UNDONE: { tone: "warning", icon: Undo2 },
+  BACKUP_OLD: { tone: "warning", icon: DatabaseBackup },
 };
 
 /** Alerts as compact message bars; resolved ones show when they cleared. */
