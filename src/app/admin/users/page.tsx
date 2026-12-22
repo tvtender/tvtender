@@ -7,6 +7,7 @@ import { AutoSubmitSelect } from "@/components/AutoSubmitSelect";
 import { Menu } from "@/components/Menu";
 import { MessageBar } from "@/components/MessageBar";
 import { PlayerLoginDetails } from "@/components/PlayerLoginDetails";
+import { SetupLink } from "@/components/SetupLink";
 import { TvAppSetup } from "@/components/TvAppSetup";
 import { tvAppsOn } from "@/lib/tv-apps";
 import { RowDisclosure } from "@/components/RowDisclosure";
@@ -53,6 +54,8 @@ const NOTICES: Record<string, string> = {
   movedClaimed: "Playlist given to them and the player switched to it. The player keeps the same login and picks up the new channels the next time the app reloads its list; channel numbers may change.",
   appCode: "Setup code created. Text the server address and code below to whoever sets up the TV; it works once, for 7 days.",
   appCodeCancelled: "Setup code canceled.",
+  setupLink: "Setup link created. Scan the code below, or send the link to whoever is at the TV.",
+  setupLinkCancelled: "Setup link canceled.",
 };
 
 const ACTIVE_STREAM_MS = 15 * 60_000;
@@ -503,6 +506,7 @@ export default async function PeoplePage({
                   >
                     <div style={{ display: "grid", gap: "8px" }}>
                         <PlayerLoginDetails login={l} />
+                        <SetupLink login={l} back="users" />
                         {tvApps && <TvAppSetup login={l} />}
                         <table>
                           <tbody>

@@ -5,7 +5,7 @@
 import type { AlertKind, AlertSettings } from "@prisma/client";
 import { db } from "./db";
 import { readStatus, reasonText } from "./network";
-import { ownerLabel, userLabel } from "./users";
+import { ownerLabel, possessive, userLabel } from "./users";
 
 const DAY = 86_400_000;
 const KEEP_RESOLVED_DAYS = 30;
@@ -46,7 +46,6 @@ type Found = { key: string; kind: AlertKind; title: string; detail?: string; hre
 
 const days = (ms: number) => Math.max(1, Math.round(ms / DAY));
 const date = (d: Date) => d.toISOString().slice(0, 10);
-const possessive = (n: string) => (n.endsWith("s") ? `${n}'` : `${n}'s`);
 const sentence = (t: string) => (/[.!?]$/.test(t.trim()) ? t.trim() : `${t.trim()}.`);
 
 async function detect(now: number, cfg: AlertConfig): Promise<Found[]> {

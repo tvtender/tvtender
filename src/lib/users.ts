@@ -10,3 +10,6 @@ export const canSignIn = (u: { passwordHash: string | null }) => u.passwordHash 
 export function ownerLabel(owner: { name: string | null; email: string | null } | null): string {
   return owner ? userLabel(owner) : "Unassigned";
 }
+
+/** "Mom's", "James'". */
+export const possessive = (name: string) => (name.endsWith("s") ? `${name}'` : `${name}'s`);

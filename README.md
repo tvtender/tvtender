@@ -104,6 +104,10 @@ home network to the installer: use `SERVER=vps` there.
    refresh, the playlist's **Guide** tab lists channels still without a guide.
 5. Back in the person's card, **+ New player** for each TV. In the TV app choose **Xtream Codes**
    (Smarters: "Login with Xtream Codes API") and enter the server address, username and password shown.
+   Someone else at the TV? **Create setup link** makes a page for their phone (link or QR code) with the steps and
+   everything to type in. It works like the login itself, until the TV connects or for 7 days.
+
+Home walks you through all of this for the first TV.
 
 The provider's connection limit still applies across every player using that playlist.
 

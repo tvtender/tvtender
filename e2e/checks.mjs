@@ -168,10 +168,12 @@ export async function runChecks({ base: B, provider: PROV, shotsDir: SHOTS, chan
     return new URL(page.url()).search;
   });
   await step("Admin signs in", async () => { await login(page, "admin@test.local", "testpassword1"); return page.url(); });
-  await step("Home: Getting started checklist on an empty install", async () => {
+  await step("Home: Set up your first TV on an empty install, starting with the playlist", async () => {
     await page.goto(`${B}/admin`);
     const t = await text();
-    expect(t.includes("Getting started"), "no Getting started box");
+    expect(t.includes("Set up your first TV") && t.includes("0 of 6 done"), "no first-setup card");
+    expect((await page.locator(".first-setup li.open .fs-title").innerText()).startsWith("Add your playlist"), "the playlist step isn't open");
+    expect((await page.locator(".first-setup li.open").getByRole("link", { name: "Add playlist" }).count()) === 1, "no Add playlist button");
     expect(!/No alerts/.test(t), "still shows 'No alerts'");
     const nav = (await page.locator("header nav").innerText()).replace(/\s+/g, " ");
     expect(nav.includes("EPG") && nav.includes("How to") && !nav.includes("Guides"), `nav is "${nav}"`);
@@ -403,6 +405,76 @@ export async function runChecks({ base: B, provider: PROV, shotsDir: SHOTS, chan
     expect(!t.includes("pw1"), "password echoed back!");
     await shot("04-scan");
     return "ok";
+  });
+
+  // ---------- First TV, from Home ----------
+  await step("Set up your first TV: person, TV and setup link from Home; the phone page needs no sign-in; done when the TV connects", async () => {
+    const open = () => page.locator(".first-setup li.open");
+    const openTitle = async () => (await open().locator(".fs-title").innerText()).trim();
+    await page.goto(`${B}/admin`);
+    // A handful of channels: nothing to choose, so that step is ticked already.
+    expect((await openTitle()) === "Add the person it’s for", `open step: ${await openTitle()}`);
+    await shot("01c-first-person");
+    await open().locator('input[name="name"]').fill("Grandpa");
+    await open().getByRole("button", { name: "Add person" }).click();
+    await until(async () => (await openTitle()) === "Add their TV", "the TV step didn't open");
+    await open().locator('input[name="name"]').fill("Den");
+    await open().locator('select[name="sourceId"]').selectOption({ label: "Local plain" });
+    await open().getByRole("button", { name: "Add TV" }).click();
+    await until(async () => (await openTitle()) === "Connect the TV", "the connect step didn't open");
+    await shot("01d-first-connect");
+    expect((await open().locator("svg.qr").count()) === 1, "no QR code");
+    const linkOf = () => open().getByLabel("Setup link", { exact: true }).inputValue();
+    let link = await linkOf();
+    expect(new RegExp(`^${B}/tv/[A-Za-z0-9_-]{22}$`).test(link), `link: ${link}`);
+
+    // Canceled: the old link is dead, a new one works.
+    await open().getByRole("button", { name: "Cancel link" }).click();
+    await until(async () => (await open().getByRole("button", { name: "Create setup link" }).count()) === 1, "no Create setup link after canceling");
+    const phoneCtx = await browser.newContext({ viewport: { width: 400, height: 800 } });
+    try {
+      const phone = await phoneCtx.newPage();
+      const words = async () => (await phone.locator("main").innerText()).replace(/\s+/g, " ");
+      await phone.goto(link);
+      expect(/doesn't work any more/.test(await words()) && !/Grandpa|Den/.test(await words()), `canceled link: ${await words()}`);
+      await open().getByRole("button", { name: "Create setup link" }).click();
+      await until(async () => (await open().locator("svg.qr").count()) === 1, "no new link");
+      expect((await linkOf()) !== link, "the new link is the old one");
+      link = await linkOf();
+
+      const res = await phone.goto(link);
+      expect(/no-store/.test(res.headers()["cache-control"] ?? ""), `cache-control: ${res.headers()["cache-control"]}`);
+      expect(!/Grandpa|Den/.test(await phone.title()), "the page title names whose TV it is");
+      expect(/Set up Grandpa's Den TV/.test(await words()), await words());
+      expect(!/TV Tender Player/.test(await words()), "TV Tender Player offered while TV Tender apps are off");
+      await phone.screenshot({ path: `${SHOTS}20-tv-setup-apps.png` });
+      await phone.getByRole("link", { name: /TiviMate/ }).click();
+      await phone.waitForURL(/app=tivimate/);
+      await phone.screenshot({ path: `${SHOTS}20b-tv-setup-tivimate.png`, fullPage: true });
+      const values = await phone.locator(".tv-value > div").allInnerTexts();
+      expect(values.length === 3 && values[0] === B, `values: ${values.join(", ")}`);
+      const api = `${B}/player_api.php?username=${values[1]}&password=${values[2]}`;
+      // Signing in alone isn't "connected" yet: the TV has to load its channels.
+      expect((await (await fetch(api)).json()).user_info.auth === 1, "the login on the page doesn't work");
+      expect((await (await fetch(`${api}&action=get_live_streams`)).json()).length > 0, "no channels");
+      await until(async () => /The TV is connected/.test(await words()), "the phone page didn't notice the TV", 15_000);
+      expect(!(await phone.content()).includes(values[2]), "the login is still on the page after connecting");
+      await phone.screenshot({ path: `${SHOTS}20c-tv-setup-done.png` });
+      expect(/doesn't work any more/.test(await (await fetch(`${B}/tv/${"x".repeat(22)}`)).text().then((t) => t.replace(/&#x27;/g, "'"))), "an unknown token shows something");
+    } finally {
+      await phoneCtx.close();
+    }
+    // Home notices by itself, and the card is gone.
+    await until(async () => /Grandpa's Den TV is connected/.test(await text()), "Home doesn't say the TV connected", 15_000);
+    expect((await page.locator(".first-setup").count()) === 0, "the card is still there");
+    await shot("01e-first-done");
+    // Clean up for the checks below.
+    await page.goto(`${B}/admin/users`);
+    const c = card("Grandpa");
+    await c.locator("button.text-toggle", { hasText: "Account" }).click();
+    await c.locator('input[name="confirm"]').check();
+    await Promise.all([page.waitForURL(/ok=deleted/), c.locator('button:has-text("Delete person")').click()]);
+    return "all from Home; canceled and unknown links show nothing; the login leaves the page once the TV connects";
   });
 
   // ---------- People ----------
@@ -1581,7 +1653,7 @@ export async function runChecks({ base: B, provider: PROV, shotsDir: SHOTS, chan
     await page.goto(`${B}/admin`);
     const t = await text();
     expect(t.includes("Living room online"), "Living room not online");
-    expect(!t.includes("Getting started"), "checklist still shown");
+    expect(!t.includes("Set up your first TV"), "first-setup card still shown");
     expect(/Playlists.*Local plain.*unassigned/.test(t), "Playlists card missing unassigned Local plain");
     await shot("06-home");
     return "ok";

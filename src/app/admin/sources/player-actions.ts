@@ -13,6 +13,7 @@ import { db } from "@/lib/db";
 import { requestGuideRefresh } from "@/lib/epg/refresh";
 import { isSyncRunning, startChannelSync } from "@/lib/sync";
 import { generatePlayerPassword, generatePlayerUsername } from "@/lib/player";
+import { makeSetupLink, NO_SETUP_LINK } from "@/lib/setup-link";
 import { userLabel } from "@/lib/users";
 import { CODE_DAYS, newSetupCode, normalizeSetupCode, setupCodeHash, tvAppsOn } from "@/lib/tv-apps";
 
@@ -57,6 +58,12 @@ export async function createPlayerLogin(formData: FormData) {
     revalidatePath("/admin/sources");
     revalidatePath("/admin");
   }
+  if (str(formData, "back") === "home") {
+    // "Set up your first TV" on Home goes straight on to connecting it.
+    await makeSetupLink(login.id);
+    revalidatePath("/admin");
+    redirect("/admin");
+  }
   if (str(formData, "back") === "users") redirect(`/admin/users?ok=${claimed ? "tvClaimed" : "tv"}&tv=${login.id}#user-${owner.id}`);
   redirect(`/admin/sources/${sourceId}/players?ok=login`);
 }
@@ -64,7 +71,7 @@ export async function createPlayerLogin(formData: FormData) {
 export async function revokePlayerLogin(formData: FormData) {
   const admin = await requireAdmin();
   const id = str(formData, "id");
-  const login = await db.playerLogin.update({ where: { id }, data: { revokedAt: new Date() } });
+  const login = await db.playerLogin.update({ where: { id }, data: { revokedAt: new Date(), ...NO_SETUP_LINK } });
   await audit(admin.userId, "player_login.revoke", id);
   revalidatePath(`/admin/sources/${login.sourceId}`);
   revalidatePath("/admin/users");

@@ -345,9 +345,79 @@ form.presets { margin-top: 8px; }
 .statstrip .stat.owner { flex: 2 1 260px; }
 .statstrip .value { font-size: 18px; line-height: 24px; }
 
-/* Getting-started checklist */
+/* A list of checks with a tick or cross each (Settings → Network) */
 .checklist { list-style: none; padding: 0; margin: 0; display: grid; gap: 6px; }
 .checklist li { display: flex; align-items: center; gap: 8px; }
+
+/* Home: "Set up your first TV" (components/FirstSetup.tsx) */
+.first-setup { padding: 0; border-color: var(--accent); margin-bottom: 20px; }
+.fs-head { display: flex; align-items: center; gap: 16px; padding: 16px 16px 14px; }
+.fs-head h2 { margin: 0; font-size: 18px; line-height: 24px; }
+.fs-head p { margin: 2px 0 0; color: var(--muted); font-size: 13px; }
+.fs-progress { margin-left: auto; flex: none; text-align: right; color: var(--muted); font-size: 13px; }
+.fs-bar { width: 140px; max-width: 30vw; height: 4px; margin-top: 6px; border-radius: 2px; background: var(--panel-2); overflow: hidden; }
+.fs-bar i { display: block; height: 100%; background: var(--ok); }
+.first-setup ol { list-style: none; margin: 0; padding: 0; }
+.first-setup li { display: flex; gap: 12px; padding: 12px 16px; border-top: 1px solid var(--border); }
+.first-setup li.open { padding: 16px; background: color-mix(in srgb, var(--accent) 9%, var(--panel)); }
+.fs-n {
+  display: inline-flex; align-items: center; justify-content: center; flex: none; width: 20px; height: 20px;
+  border: 1.5px solid var(--stroke-strong); border-radius: 50%; color: var(--muted); font-size: 11px; font-weight: 600;
+}
+li.open > .fs-n, .tv-steps .fs-n { background: var(--accent); border-color: var(--accent); color: #0b1a29; }
+.fs-body { flex: 1; min-width: 0; display: flex; flex-wrap: wrap; gap: 0 16px; justify-content: space-between; line-height: 20px; }
+.fs-title { display: inline-flex; align-items: center; gap: 8px; color: var(--muted); }
+.fs-summary { color: var(--muted); font-size: 13px; }
+li.open .fs-body { display: block; }
+li.open .fs-title { color: var(--text); font-weight: 600; }
+li.open p { margin: 4px 0 12px; max-width: 640px; }
+.fs-actions { display: flex; align-items: center; flex-wrap: wrap; gap: 8px 16px; font-size: 13px; }
+.fs-foot { display: flex; justify-content: space-between; align-items: center; padding: 8px 16px; border-top: 1px solid var(--border); font-size: 13px; }
+.fs-wait { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; margin-top: 14px; padding-top: 12px; border-top: 1px solid var(--border); color: var(--muted); font-size: 13px; }
+.fs-wait-text { flex: 1 1 200px; }
+.fs-pulse { flex: none; width: 10px; height: 10px; margin: 0 4px; border-radius: 50%; background: var(--warn); animation: fs-pulse 2s infinite; }
+@keyframes fs-pulse { 0% { box-shadow: 0 0 0 0 rgba(250, 160, 107, 0.5); } 70%, 100% { box-shadow: 0 0 0 8px rgba(250, 160, 107, 0); } }
+@media (prefers-reduced-motion: reduce) { .fs-pulse { animation: none; } }
+
+/* A setup link with its QR code (components/SetupLink.tsx) */
+.setup-link { display: flex; align-items: center; flex-wrap: wrap; gap: 16px 20px; }
+.setup-link .qr { flex: none; border-radius: var(--radius-lg); }
+.setup-link-text { flex: 1 1 300px; min-width: 0; }
+.setup-link-text p, li.open .setup-link-text p { margin: 2px 0 10px; max-width: none; color: var(--muted); font-size: 13px; line-height: 19px; }
+.setup-link-text p.warn-text, li.open .setup-link-text p.warn-text { margin: 8px 0 0; color: var(--warn); }
+li.open .setup-link { margin-top: 12px; }
+li.open .setup-link + .hint { margin: 12px 0 0; max-width: none; }
+.setup-link-foot { display: flex; align-items: flex-start; justify-content: space-between; gap: 12px; margin-top: 8px; color: var(--muted); font-size: 12px; line-height: 17px; }
+.setup-link-foot form { flex: none; margin: 0; }
+.setup-link-foot button.link { font-size: 12px; }
+
+/* A TV's setup page, read on a phone next to the TV (app/tv/[token]) */
+.tv-setup { max-width: 460px; margin: 0 auto; padding: 20px 18px 32px; }
+.tv-setup h1 { margin: 18px 0 4px; font-size: 22px; line-height: 28px; overflow-wrap: anywhere; }
+.tv-setup .lead { margin: 0 0 16px; color: var(--muted); font-size: 15px; line-height: 21px; }
+.tv-apps { display: grid; gap: 8px; }
+.tv-apps a {
+  display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 12px 14px; color: var(--text);
+  background: var(--panel); border: 1px solid var(--border); border-radius: var(--radius-lg);
+}
+.tv-apps a:hover { background: var(--panel-2); }
+.tv-apps strong { display: block; font-size: 16px; line-height: 22px; }
+.tv-apps small { color: var(--muted); font-size: 13px; line-height: 18px; }
+.tv-apps svg { flex: none; color: var(--muted); }
+.tv-picked { display: flex; justify-content: space-between; margin: 12px 0 16px; padding: 10px 14px; background: var(--panel); border: 1px solid var(--border); border-radius: var(--radius-lg); }
+.tv-steps { list-style: none; margin: 0; padding: 0; display: grid; gap: 14px; }
+.tv-steps li { display: flex; gap: 12px; font-size: 16px; line-height: 24px; }
+.tv-steps li > div { flex: 1; min-width: 0; }
+.tv-steps .fs-n { width: 24px; height: 24px; font-size: 13px; }
+.tv-steps li > div > div { margin-top: 8px; }
+.tv-value { padding: 8px 14px; background: var(--panel); border: 1px solid var(--border); border-radius: var(--radius-lg); }
+.tv-value small { display: block; color: var(--muted); font-size: 12px; line-height: 16px; }
+.tv-value > div, .tv-value.code { font: 600 20px/28px ui-monospace, Consolas, monospace; overflow-wrap: anywhere; }
+.tv-value.code { font-size: 32px; line-height: 44px; letter-spacing: 0.1em; text-align: center; }
+.tv-done { display: flex; align-items: center; gap: 12px; margin-top: 16px; padding: 14px; background: #052505; border: 1px solid #107c10; border-radius: var(--radius-lg); }
+.tv-done strong, .tv-done span { display: block; }
+.tv-done span { color: var(--muted); font-size: 13px; }
+.tv-foot { margin: 18px 0 0; padding-top: 14px; border-top: 1px solid var(--border); color: var(--muted); font-size: 13px; line-height: 19px; }
 
 /* Films & series: the three steps on a playlist's Overview */
 .vod-steps { list-style: none; padding: 0; margin: 0; display: grid; }
