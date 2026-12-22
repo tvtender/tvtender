@@ -126,13 +126,15 @@ export default async function VodPicker({
                     <td>
                       {r.hidden ? <Status tone="neutral" label="Hidden" /> : <Status tone="success" label="Visible" />}
                     </td>
-                    <td className="row-actions">
-                      <form action={toggleVodCategory}>
-                        <input type="hidden" name="id" value={r.id} />
-                        <SubmitButton className="secondary sm" pendingText="">
-                          {r.hidden ? "Show" : "Hide"}
-                        </SubmitButton>
-                      </form>
+                    <td>
+                      <div className="row-actions">
+                        <form action={toggleVodCategory}>
+                          <input type="hidden" name="id" value={r.id} />
+                          <SubmitButton className="secondary sm" pendingText="">
+                            {r.hidden ? "Show" : "Hide"}
+                          </SubmitButton>
+                        </form>
+                      </div>
                     </td>
                   </tr>
                 ))}
