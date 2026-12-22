@@ -2,9 +2,9 @@
 
 What changed in each release. Updating: run the installer again (see the README).
 
-## Unreleased
+## 0.9.10 (2026-12-21)
 
-- An alert when there's been no working backup for 3 days (Settings → Alerts: another number, or off if you back up another way), and Settings → About shows when the last one ran. Backups made by the backup container, the installer, `backup.sh` and the Windows version all count. If you installed before 0.9.8 and haven't run the installer since, this is the reminder: running it turns on nightly backups.
+- An alert when there's been no working backup for 3 days (Settings → Alerts: another number, or off if you back up another way), and Settings → About shows when the last one ran. Backups made by the backup container, the installer, `backup.sh` and the Windows version all count. If you installed before 0.9.8 and haven't run the installer since, this is the reminder: running it turns on nightly backups (#59).
 
 ## 0.9.9 (2026-12-21)
 
