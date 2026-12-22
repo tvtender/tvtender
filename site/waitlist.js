@@ -2,6 +2,17 @@
 (function () {
   var form = document.querySelector(".waitlist");
   if (!form) return;
+  // The "are you human" check is 2 MB: only for people who open the form.
+  var box = form.closest("details");
+  function check() {
+    if (!box.open || document.getElementById("ts")) return;
+    var s = document.createElement("script");
+    s.id = "ts"; s.async = true; s.src = "https://challenges.cloudflare.com/turnstile/v0/api.js";
+    document.head.appendChild(s);
+  }
+  if (location.hash === "#hosted") box.open = true;
+  box.addEventListener("toggle", check);
+  check();
   var msg = form.querySelector(".done"), btn = form.querySelector("button");
   function say(text, bad) { msg.textContent = text; msg.className = bad ? "done err" : "done"; msg.hidden = false; }
   form.addEventListener("submit", function (e) {
