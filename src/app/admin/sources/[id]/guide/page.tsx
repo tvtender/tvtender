@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { Clock, Eye } from "lucide-react";
+import { Clock, Eye, EyeOff } from "lucide-react";
 import { SourceHeader } from "../SourceHeader";
 import { notFound } from "next/navigation";
 import { clearChannelGuide, setChannelGuide, setNoGuide } from "@/app/admin/guides/actions";
@@ -19,6 +19,8 @@ import { visibleChannelWhere } from "@/lib/player";
 import { Status } from "@/components/Status";
 import { timeAgo } from "@/lib/status";
 import { SubmitButton } from "@/components/SubmitButton";
+import { showChannel } from "./actions";
+import { HideableRow, HideChannelItem } from "./HideableRow";
 
 /** "25 min left", "1 h 10 min left". */
 function minutesLeft(stop: Date, now: Date) {
@@ -41,7 +43,7 @@ const HOW_LABEL: Record<string, string> = {
   station: "network, number and city",
 };
 
-type Show = "missing" | "matched" | "manual" | "all";
+type Show = "missing" | "matched" | "manual" | "all" | "hidden";
 
 export default async function GuideMatchPage({
   params,
@@ -53,7 +55,7 @@ export default async function GuideMatchPage({
   await requireAdmin();
   const { id } = await params;
   const sp = await searchParams;
-  const show: Show = (["missing", "matched", "manual", "all"] as const).find((s) => s === sp.show) ?? "missing";
+  const show: Show = (["missing", "matched", "manual", "all", "hidden"] as const).find((s) => s === sp.show) ?? "missing";
   const q = (sp.q ?? "").trim().toLowerCase();
   const group = sp.group ?? "";
   const withNoise = sp.noise === "1";
@@ -62,7 +64,7 @@ export default async function GuideMatchPage({
   const source = await db.source.findUnique({ where: { id }, select: { id: true, name: true, guideRequestedAt: true } });
   if (!source) notFound();
 
-  const [channels, feeds, plays] = await Promise.all([
+  const [channels, feeds, plays, hiddenChannels] = await Promise.all([
     db.channel.findMany({
       where: visibleChannelWhere(id),
       orderBy: [{ sortOrder: "asc" }, { id: "asc" }],
@@ -79,6 +81,12 @@ export default async function GuideMatchPage({
     }),
     feedsForSource(id),
     recentPlays(id),
+    // Hidden one by one, from this page. Whole categories are hidden on the Categories tab.
+    db.channel.findMany({
+      where: { sourceId: id, hidden: true },
+      orderBy: [{ sortOrder: "asc" }, { id: "asc" }],
+      select: { id: true, name: true, category: { select: { name: true, hidden: true } } },
+    }),
   ]);
   const watched = (c: { name: string; displayName: string | null }) => plays.get(c.displayName ?? c.name);
   const feedName = new Map(feeds.map((f) => [f.id, f.url ? f.name : "Provider guide"]));
@@ -92,21 +100,25 @@ export default async function GuideMatchPage({
     // A guide made from the name stands in on TVs; it stays under No guide so a real one can be picked.
     else if (!c.epgMatch && c.epgMatchHow !== "event" && c.epgMatchHow !== "named" && watched(c)) counts.watchedMissing++;
   }
-  const groups = [...new Set(real.map((c) => categoryGroup(c.category?.name ?? "")))].sort();
+  const groups = [...new Set((show === "hidden" ? hiddenChannels : real).map((c) => categoryGroup(c.category?.name ?? "")))].sort();
+  const picked = (c: { name: string; category: { name: string } | null }) =>
+    (!group || categoryGroup(c.category?.name ?? "") === group) &&
+    (!q || c.name.toLowerCase().includes(q) || (c.category?.name ?? "").toLowerCase().includes(q));
+  const hiddenList = show === "hidden" ? hiddenChannels.filter(picked) : [];
 
   const filtered = real.filter((c) => {
+    if (show === "hidden") return false; // listed on its own, below
     if (show === "missing" && (c.epgMatch || c.epgMatchHow === "manual" || c.epgMatchHow === "event")) return false;
     if (show === "matched" && !c.epgMatch) return false;
     if (show === "manual" && c.epgMatchHow !== "manual") return false;
-    if (group && categoryGroup(c.category?.name ?? "") !== group) return false;
-    if (q && !c.name.toLowerCase().includes(q) && !(c.category?.name ?? "").toLowerCase().includes(q)) return false;
-    return true;
+    return picked(c);
   });
   // On No guide, what people actually watch comes first (most plays first), then the playlist's order.
   if (show === "missing" && counts.watchedMissing) {
     filtered.sort((a, b) => (watched(b)?.plays ?? 0) - (watched(a)?.plays ?? 0));
   }
-  const pages = Math.max(1, Math.ceil(filtered.length / PAGE));
+  const listed = show === "hidden" ? hiddenList.length : filtered.length;
+  const pages = Math.max(1, Math.ceil(listed / PAGE));
   const rows = filtered.slice((page - 1) * PAGE, page * PAGE);
 
   // Suggestions only for rows on screen that have no guide yet.
@@ -174,9 +186,9 @@ export default async function GuideMatchPage({
       <div className="card">
         <div className="toolbar">
           <nav className="tabs" aria-label="Show">
-            {(["missing", "matched", "manual", "all"] as const).map((s) => (
+            {(["missing", "matched", "manual", "all", ...(hiddenChannels.length || show === "hidden" ? (["hidden"] as const) : [])] as Show[]).map((s) => (
               <Link key={s} href={link({ show: s })} className={s === show ? "active" : undefined} aria-current={s === show ? "page" : undefined}>
-                {{ missing: "No guide", matched: "Matched", manual: "Set by you", all: "All" }[s]}
+                {{ missing: "No guide", matched: "Matched", manual: "Set by you", all: "All", hidden: `Hidden (${hiddenChannels.length.toLocaleString()})` }[s]}
               </Link>
             ))}
           </nav>
@@ -196,13 +208,17 @@ export default async function GuideMatchPage({
         </div>
         <div className="toolbar meta">
           <span>
-            {filtered.length.toLocaleString()} channel{filtered.length === 1 ? "" : "s"}
+            {listed.toLocaleString()} channel{listed === 1 ? "" : "s"}
             {pages > 1 && ` · page ${page} of ${pages}`}
           </span>
           <span className="spacer" />
-          <Link href={link({ noise: withNoise ? undefined : "1" })}>
-            {withNoise ? "Hide PPV / 24/7 / events" : "Include PPV / 24/7 / events"}
-          </Link>
+          {show === "hidden" ? (
+            <span>TVs don&apos;t get these. A TV with its own channel list keeps the ones on it.</span>
+          ) : (
+            <Link href={link({ noise: withNoise ? undefined : "1" })}>
+              {withNoise ? "Leave out PPV / 24/7 / events" : "Include PPV / 24/7 / events"}
+            </Link>
+          )}
         </div>
 
         {show === "missing" && counts.watchedMissing > 0 && (
@@ -215,13 +231,33 @@ export default async function GuideMatchPage({
         <div className="table-wrap" style={{ marginTop: 8 }}>
           <table className="dense">
             <thead>
-              <tr><th>Channel</th><th>Guide</th><th style={{ textAlign: "right" }}>Set guide</th></tr>
+              <tr><th>Channel</th><th>{show === "hidden" ? "TVs see it" : "Guide"}</th><th style={{ textAlign: "right" }}>{show === "hidden" ? "" : "Set guide"}</th></tr>
             </thead>
             <tbody>
+              {hiddenList.slice((page - 1) * PAGE, page * PAGE).map((c) => (
+                <tr key={c.id} className="off">
+                  <td>
+                    {c.name}
+                    <span className="sub">{c.category?.name}</span>
+                  </td>
+                  <td>
+                    <Status tone="neutral" icon={EyeOff} label="Hidden" />
+                    {c.category?.hidden && <span className="sub">Its category is hidden too</span>}
+                  </td>
+                  <td>
+                    <div className="cell-actions">
+                      <form action={showChannel}>
+                        <input type="hidden" name="id" value={c.id} />
+                        <SubmitButton className="secondary sm" pendingText="">Show</SubmitButton>
+                      </form>
+                    </div>
+                  </td>
+                </tr>
+              ))}
               {rows.map((c) => {
                 const sugg = suggestions.get(c.id) ?? [];
                 return (
-                  <tr key={c.id}>
+                  <HideableRow key={c.id} id={c.id} name={c.name} category={c.category?.name ?? null}>
                     <td style={{ minWidth: 180 }}>
                       {c.name}
                       <span className="sub">{c.category?.name}</span>
@@ -308,16 +344,17 @@ export default async function GuideMatchPage({
                               <SubmitButton className="menu-item" pendingText="Saving…">{c.epgMatch ? "Wrong match: no guide" : "No guide for this channel"}</SubmitButton>
                             </form>
                           )}
+                          <HideChannelItem />
                         </Menu>
                       </div>
                     </td>
-                  </tr>
+                  </HideableRow>
                 );
               })}
             </tbody>
           </table>
         </div>
-        {rows.length === 0 && <p className="empty" style={{ marginTop: 8 }}>Nothing here.</p>}
+        {listed === 0 && <p className="empty" style={{ marginTop: 8 }}>Nothing here.</p>}
         {pages > 1 && (
           <div className="pager">
             {page > 1 && <Link href={link({ page: page - 1 })}>← Previous</Link>}
