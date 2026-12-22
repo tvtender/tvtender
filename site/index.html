@@ -200,7 +200,7 @@
   @media (max-width: 860px) { .three, .duo, .two { grid-template-columns: 1fr; } .three { gap: 24px; } .duo { gap: 28px; } }
 
   /* first screen */
-  .intro { display: grid; grid-template-columns: 1fr 1.12fr; gap: 52px; align-items: center; padding-top: 64px; padding-bottom: 72px; }
+  .intro { display: grid; grid-template-columns: 1fr 1.12fr; gap: 52px; align-items: center; padding-top: 64px; padding-bottom: 44px; }
   .intro > * { min-width: 0; }
   .intro h1 { margin: 0 0 18px; font-size: clamp(34px, 4.4vw, 54px); }
   .intro .lead { margin: 0 0 26px; }
@@ -228,6 +228,13 @@
   @media (max-width: 860px) { .intro { grid-template-columns: 1fr; gap: 30px; padding-top: 34px; padding-bottom: 40px; } .toast { right: 2px; } .shot.admin { display: none; } details.hosted { padding: 16px; } }
   .phones { display: flex; gap: 20px; justify-content: center; }
   .phones img { width: min(46%, 220px); height: auto; border: 6px solid #0b0b0b; border-radius: 22px; }
+  footer .legal { margin-top: 16px; font-size: 13px; }
+  .runs { list-style: none; display: flex; flex-wrap: wrap; justify-content: space-between; gap: 18px 24px; margin: 0; padding: 6px 0 44px; color: var(--muted); }
+  .runs li { display: flex; align-items: center; gap: 12px; }
+  .runs strong { display: block; color: var(--text); font-size: 15px; line-height: 1.3; }
+  .runs small { font-size: 13px; }
+  .runs svg { color: var(--accent); flex: none; }
+  @media (max-width: 860px) { .runs { display: grid; grid-template-columns: 1fr 1fr; } }
 </style>
 </head>
 <body>
@@ -256,7 +263,7 @@
       <h1>Fix Mom’s TV without leaving your couch</h1>
       <p class="lead">Set up your family’s IPTV once. Then change channels and sort out problems from your own computer, wherever they live.</p>
       <div class="ctas"><a class="cta" href="#install">Install it free</a><a class="cta ghost" href="#how">See how it works</a></div>
-      <ul class="trust"><li>Free and open source</li><li>Works with TiviMate and IPTV Smarters</li><li>Runs on Windows, a Raspberry Pi or a server</li></ul>
+      <ul class="trust"><li>Free and open source</li><li>Works with TiviMate and IPTV Smarters</li></ul>
     </div>
     <div class="scene">
       <div class="tvframe"><img src="img/player-guide.webp" alt="A TV showing the TV guide in TV Tender Player" width="1280" height="720"></div>
@@ -266,6 +273,16 @@
       </div>
       <p class="cap">Shown: our own TV app, TV Tender Player</p>
     </div>
+  </div>
+
+  <div class="wrap">
+    <ul class="runs" aria-label="What TV Tender runs on">
+      <li><svg aria-hidden="true" width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="12" rx="2"/><path d="M8 20h8M12 16v4"/></svg><span><strong>Windows</strong><small>Windows 10 or 11</small></span></li>
+      <li><svg aria-hidden="true" width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><rect x="5" y="5" width="14" height="14" rx="2"/><path d="M9 2v3M15 2v3M9 19v3M15 19v3M2 9h3M2 15h3M19 9h3M19 15h3"/><rect x="9" y="9" width="6" height="6" rx="1"/></svg><span><strong>Raspberry Pi</strong><small>Pi 4 or 5</small></span></li>
+      <li><svg aria-hidden="true" width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="m7 9 3 3-3 3M13 15h4"/></svg><span><strong>Linux</strong><small>Any PC or mini PC</small></span></li>
+      <li><svg aria-hidden="true" width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M12 2 3 7v10l9 5 9-5V7z"/><path d="m3 7 9 5 9-5M12 12v10"/></svg><span><strong>Docker</strong><small>One command</small></span></li>
+      <li><svg aria-hidden="true" width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M17.5 19H8a5 5 0 1 1 .9-9.9 6 6 0 0 1 11.3 2.4A3.8 3.8 0 0 1 17.500 19Z"/></svg><span><strong>Rented server</strong><small>1 GB is enough</small></span></li>
+    </ul>
   </div>
 
   <section id="how">
@@ -476,6 +493,7 @@
     <span><a href="https://www.reddit.com/r/tvtender/">Reddit</a> · <a href="https://github.com/tvtender/tvtender">GitHub</a> · <a href="https://github.com/tvtender/tvtender/blob/main/LICENSE">AGPL-3.0</a></span>
     <a class="coffee" href="https://buymeacoffee.com/incomplete_index" rel="noopener" title="Support TV Tender on Buy Me a Coffee"><svg width="16" height="16" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 8h13v6a5 5 0 0 1-5 5H9a5 5 0 0 1-5-5Z" fill="#ffdd00"/><path d="M17 10h1.5a2.5 2.5 0 0 1 0 5H17" fill="none" stroke="#ffdd00" stroke-width="2"/><path d="M8 2.5c-.8 1 .8 2 0 3M12 2.5c-.8 1 .8 2 0 3" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/></svg>Buy me a coffee</a>
   </div>
+  <div class="wrap legal">Raspberry Pi is a trademark of Raspberry Pi Ltd.</div>
 </footer>
 
 <script src="/waitlist.js?v=4" defer></script>
