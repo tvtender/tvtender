@@ -5,6 +5,7 @@ import { Copy, LoaderCircle } from "lucide-react";
 import { ExpiryStatus, Status } from "@/components/Status";
 import type { ScanResult } from "@/lib/scan";
 import { accountKey, extractUrls } from "@/lib/scan-urls";
+import { SubmitButton } from "@/components/SubmitButton";
 
 type User = { id: string; email: string | null; name: string | null };
 type Row = { url: string; duplicateOf: number | null; result?: ScanResult; running?: boolean };
@@ -230,7 +231,7 @@ export function PlaylistScanner({
                                     <option key={u.id} value={u.id}>{u.name || u.email}</option>
                                   ))}
                                 </select>
-                                <button type="submit">Add as playlist</button>
+                                <SubmitButton pendingText="Adding…">Add as playlist</SubmitButton>
                               </form>
                             </div>
                           </details>

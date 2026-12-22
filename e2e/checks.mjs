@@ -281,6 +281,40 @@ export async function runChecks({ base: B, provider: PROV, shotsDir: SHOTS, chan
     await shot("03-categories");
     return "hidden";
   });
+  await step("Categories on a slow connection: fine-tune shows the loading bar, Hide and Show change the row at once", async () => {
+    const cats = `${B}/admin/sources/${alice}/categories`;
+    await page.goto(cats);
+    const slow = async (route) => {
+      const r = route.request();
+      if (r.method() === "POST" || r.headers()["rsc"]) await new Promise((ok) => setTimeout(ok, 1500));
+      await route.continue().catch(() => {});
+    };
+    await page.route(/\/categories/, slow);
+    try {
+      // Same page, another filter: the bar has to show here too.
+      await page.locator('a.fine-tune[href$="group=UK"]').click();
+      await page.locator(".nav-progress").waitFor({ state: "visible", timeout: 1000 });
+      await page.getByRole("heading", { name: "Fine-tune", exact: true }).waitFor();
+      await page.locator(".nav-progress").waitFor({ state: "detached", timeout: 5000 });
+      const row = page.locator("tr", { hasText: "UK| ENTERTAINMENT" });
+      const press = async (button, status, next) => {
+        const t = Date.now();
+        await row.locator(`button:has-text("${button}")`).click();
+        await row.getByText(status, { exact: true }).waitFor({ timeout: 1000 });
+        expect((await row.locator('button[aria-busy="true"]').count()) === 1, `${button} doesn't show it's busy`);
+        expect(Date.now() - t < 1400, "the row waited for the server");
+        if (button === "Show") await page.screenshot({ path: `${SHOTS}03a-category-saving.png` });
+        await row.locator(`button:has-text("${next}")`).waitFor({ timeout: 8000 });
+      };
+      await press("Show", "Visible", "Hide");
+      await press("Hide", "Hidden", "Show");
+    } finally {
+      await page.unroute(/\/categories/, slow);
+    }
+    await page.goto(`${cats}?q=UK`);
+    expect((await page.locator("tr", { hasText: "UK| ENTERTAINMENT" }).locator('button:has-text("Show")').count()) === 1, "not saved");
+    return "bar on fine-tune; row changed before the server answered, then saved";
+  });
   await step("Don't import: hidden categories' channels are removed and skipped at sync; showing one imports it again", async () => {
     const carol = await addPlaylist({ type: "XTREAM", name: "Carol provider", urls: PROV, username: "carol", password: "pw3" });
     await waitForChannels(carol, 10);

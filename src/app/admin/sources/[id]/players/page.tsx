@@ -116,12 +116,12 @@ export default async function SourcePlayers({
                   {l.revokedAt ? (
                     <form action={deletePlayerLogin}>
                       <input type="hidden" name="id" value={l.id} />
-                      <button type="submit" className="menu-item">Delete</button>
+                      <SubmitButton className="menu-item" pendingText="Deleting…">Delete</SubmitButton>
                     </form>
                   ) : (
                     <form action={revokePlayerLogin}>
                       <input type="hidden" name="id" value={l.id} />
-                      <button type="submit" className="menu-item danger">Revoke (stops working now)</button>
+                      <SubmitButton className="menu-item danger" pendingText="Revoking…">Revoke (stops working now)</SubmitButton>
                     </form>
                   )}
                 </Menu>
@@ -175,7 +175,7 @@ export default async function SourcePlayers({
                           )}
                         </select>
                       </label>
-                      <button type="submit" className="secondary">Switch</button>
+                      <SubmitButton className="secondary" pendingText="Moving…">Switch</SubmitButton>
                     </form>
                   )}
                 </div>
@@ -200,7 +200,7 @@ export default async function SourcePlayers({
                       <form action={movePlayerLogin}>
                         <input type="hidden" name="id" value={l.id} />
                         <input type="hidden" name="sourceId" value={id} />
-                        <button type="submit" className="secondary">Move here</button>
+                        <SubmitButton className="secondary" pendingText="Moving…">Move here</SubmitButton>
                       </form>
                     </td>
                   </tr>

@@ -7,6 +7,7 @@ import { getSession } from "@/lib/auth";
 import { db } from "@/lib/db";
 import { turnstileSiteKey } from "@/lib/turnstile";
 import { login } from "./actions";
+import { SubmitButton } from "@/components/SubmitButton";
 
 const ERRORS: Record<string, string> = {
   invalid: "Wrong email or password.",
@@ -37,7 +38,7 @@ export default async function LoginPage({ searchParams }: { searchParams: Promis
           </label>
           {siteKey && <TurnstileWidget key={randomUUID()} siteKey={siteKey} />}
           {error && ERRORS[error] && <MessageBar tone="error" dismissible={false}>{ERRORS[error]}</MessageBar>}
-          <button type="submit">Sign in</button>
+          <SubmitButton pendingText="Signing in…">Sign in</SubmitButton>
         </form>
       </div>
     </main>

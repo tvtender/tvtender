@@ -212,9 +212,9 @@ export default async function SettingsPage({ searchParams }: { searchParams: Pro
               <span className="spacer" />
               <form action={deleteGroup}>
                 <input type="hidden" name="id" value={g.id} />
-                <button type="submit" className="link danger-link" title="Its people move to No group; nothing else changes">
+                <SubmitButton className="link danger-link" title="Its people move to No group; nothing else changes" pendingText="Deleting…">
                   Delete
-                </button>
+                </SubmitButton>
               </form>
             </div>
           ))

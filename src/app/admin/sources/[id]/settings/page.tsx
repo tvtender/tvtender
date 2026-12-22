@@ -94,7 +94,7 @@ export default async function SourceSettings({
           <label style={{ display: "flex", alignItems: "center", gap: "6px" }}>
             <input type="checkbox" name="confirm" required /> Delete this playlist and all its channels and guide data
           </label>
-          <button type="submit" className="danger">Delete playlist</button>
+          <SubmitButton className="danger" pendingText="Deleting…">Delete playlist</SubmitButton>
           {source.playerLogins.length > 0 &&
             (otherSources.length > 0 ? (
               <span className="muted" style={{ fontSize: "12px" }}>
