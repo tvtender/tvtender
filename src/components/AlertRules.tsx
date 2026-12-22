@@ -43,6 +43,10 @@ export function AlertRules({ cfg }: { cfg: Awaited<ReturnType<typeof alertSettin
       <Rule name="idleDevices" on={cfg.idleDevices}>
         <KindIcon kind="IDLE_DEVICE" /> A player hasn&apos;t connected for <Num name="idleDays" value={cfg.idleDays} /> days
       </Rule>
+      <Rule name="playback" on={cfg.playback}>
+        <KindIcon kind="TV_PLAYBACK" /> A TV can&apos;t play (3 channels fail within 20 minutes, or one for 10), or a channel fails on
+        several TVs. Only TV Tender Player reports this.
+      </Rule>
       <Rule name="backupOld" on={cfg.backupOld}>
         <KindIcon kind="BACKUP_OLD" /> There&apos;s been no working backup for <Num name="backupDays" value={cfg.backupDays} /> days
         (switch it off if you back up another way)
@@ -54,7 +58,7 @@ export function AlertRules({ cfg }: { cfg: Awaited<ReturnType<typeof alertSettin
       <div className="list-row">
         <span className="hint" style={{ margin: 0 }}>
           Switch spare players off one by one on the People page. The expiry days also set when playlists show amber.
-          Phone notifications will come with the Android app.
+          Get alerts on your phone under Phone notifications, below.
         </span>
         <span className="spacer" />
         <SubmitButton pendingText="Saving…">Save</SubmitButton>

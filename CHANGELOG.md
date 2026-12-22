@@ -2,6 +2,11 @@
 
 What changed in each release. Updating: run the installer again (see the README).
 
+## Unreleased
+
+- **Alerts on your phone.** Settings → Phone notifications sends new alerts through the free app ntfy, no account needed: turn it on, enter your private topic in the app, send a test. Messages name nobody unless you ask for names and details, because ntfy.sh keeps them for 12 hours; with details, tapping one opens TV Tender. It can also tell you when something is fixed, and use your own ntfy server. Off until you turn it on.
+- **Know when a channel won't play.** TV Tender Player (0.3.0 and later) tells the server when a channel fails and when it's back. A TV's details on People list its playback problems, and there's an alert when a TV can't play (3 channels fail within 20 minutes, or one for 10) or when a channel fails on several TVs. Other players can't report this.
+
 ## 0.9.10 (2026-12-21)
 
 - An alert when there's been no working backup for 3 days (Settings → Alerts: another number, or off if you back up another way), and Settings → About shows when the last one ran. Backups made by the backup container, the installer, `backup.sh` and the Windows version all count. If you installed before 0.9.8 and haven't run the installer since, this is the reminder: running it turns on nightly backups (#59).

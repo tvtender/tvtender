@@ -82,6 +82,7 @@ export function recordDownload(req: Request, loginId: string, kind: Exclude<Play
 
 /** Scheduler: drop events older than 30 days and beyond the newest 200 per login. */
 export async function pruneActivity() {
+  await db.playbackProblem.deleteMany({ where: { lastAt: { lt: new Date(Date.now() - KEEP_DAYS * 86_400_000) } } });
   await db.playerEvent.deleteMany({ where: { at: { lt: new Date(Date.now() - KEEP_DAYS * 86_400_000) } } });
   await db.$executeRaw`
     DELETE FROM "PlayerEvent" e USING (

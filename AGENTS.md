@@ -27,8 +27,9 @@ Changes that break these won't be merged, however they're argued:
 - **Hidden means hidden.** A category or channel the admin hid must never reach a TV: not in lists, search,
   info endpoints, guides or redirects (answer 404). Check every new player-facing endpoint for this.
 - **No tracking, no phoning home, no hosted images.** Outside calls only go to the provider and guide feeds
-  the admin added, plus the public data sources already in `src/lib`. Don't add new ones without discussing it
-  in an issue first.
+  the admin added, plus the public data sources already in `src/lib`, and ntfy once the admin turns on phone
+  notifications (names and details only if they ask for them). Don't add new ones without discussing it in an issue
+  first.
 - **No provider or content.** Never add playlists, provider addresses, channel sources or anything that
   supplies content. Presets are limited to free XMLTV guide feeds whose terms allow it.
 - **The app never gets Docker access.** The app container has no Docker socket and no host files

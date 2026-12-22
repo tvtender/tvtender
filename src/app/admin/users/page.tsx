@@ -17,6 +17,7 @@ import { alertSettings } from "@/lib/alerts";
 import { requireAdmin } from "@/lib/auth";
 import { db } from "@/lib/db";
 import { serviceStatus, timeAgo } from "@/lib/status";
+import { problemOutcome, REASONS } from "@/lib/playback";
 import { userLabel } from "@/lib/users";
 import { setIdleAlerts } from "../alerts/actions";
 import { assignSource } from "../sources/actions";
@@ -102,7 +103,7 @@ export default async function PeoplePage({
         playerLogins: {
           where: { revokedAt: null },
           orderBy: { createdAt: "asc" },
-          include: { events: { orderBy: { at: "desc" }, take: 12 }, _count: { select: { channels: true } } },
+          include: { events: { orderBy: { at: "desc" }, take: 12 }, problems: { orderBy: { startedAt: "desc" }, take: 8 }, _count: { select: { channels: true } } },
         },
       },
     }),
@@ -528,6 +529,19 @@ export default async function PeoplePage({
                               <td className="muted">Last address</td>
                               <td>{l.lastIp ? <>{l.lastIp} {flag(l.lastCountry)}</> : <span className="muted">—</span>}</td>
                             </tr>
+                            {l.problems.length > 0 && (
+                              <tr>
+                                <td className="muted" style={{ verticalAlign: "top" }}>Playback problems</td>
+                                <td>
+                                  {l.problems.map((p) => (
+                                    <div key={p.id} className={p.recovered ? "muted" : undefined}>
+                                      <span className="muted" title={p.startedAt.toISOString()}>{timeAgo(p.startedAt)}</span> · <strong>{p.channel}</strong> · {REASONS[p.reason] ?? p.reason}{" "}
+                                      <span className="muted">({problemOutcome(p, now)})</span>
+                                    </div>
+                                  ))}
+                                </td>
+                              </tr>
+                            )}
                             {l.events.length > 0 && (
                               <tr>
                                 <td className="muted" style={{ verticalAlign: "top" }}>Recent activity</td>
@@ -546,6 +560,7 @@ export default async function PeoplePage({
                         </table>
                         <p className="muted" style={{ margin: 0, fontSize: "12px" }}>
                           The server only hands out redirects, so it knows when a channel was started, not how long it was watched.
+                          Only TV Tender Player says when a channel won&apos;t play.
                         </p>
                     </div>
                   </RowDisclosure>

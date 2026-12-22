@@ -144,16 +144,16 @@ model Source {
   createdAt         DateTime   @default(now())
   updatedAt         DateTime   @updatedAt
 
-  urls         SourceUrl[]
-  categories   Category[]
-  channels     Channel[]
-  epgSources   EpgSource[]
-  syncLogs     SyncLog[]
-  playerLogins PlayerLogin[]
+  urls          SourceUrl[]
+  categories    Category[]
+  channels      Channel[]
+  epgSources    EpgSource[]
+  syncLogs      SyncLog[]
+  playerLogins  PlayerLogin[]
   vodCategories VodCategory[]
-  vodEpisodes VodEpisode[]
-  vodFilms    VodFilm[]
-  vodSeries   VodSeries[]
+  vodEpisodes   VodEpisode[]
+  vodFilms      VodFilm[]
+  vodSeries     VodSeries[]
 
   @@index([ownerUserId])
 }
@@ -295,6 +295,7 @@ model Channel {
   favorites      ProfileFavorite[]
   playerChannels PlayerChannel[]
   tvIds          TvChannelId[]
+  problems       PlaybackProblem[]
 
   @@unique([sourceId, streamId])
   @@unique([sourceId, hubId])
@@ -390,17 +391,17 @@ model ProfileCategoryAllow {
 /// provider stream IDs and guide IDs pass through unchanged. Video never goes through this server:
 /// /live/... answers with a redirect to the provider.
 model PlayerLogin {
-  id               String          @id @default(cuid())
+  id               String            @id @default(cuid())
   userId           String
-  user             User            @relation(fields: [userId], references: [id], onDelete: Cascade)
+  user             User              @relation(fields: [userId], references: [id], onDelete: Cascade)
   sourceId         String
-  source           Source          @relation(fields: [sourceId], references: [id], onDelete: Cascade)
+  source           Source            @relation(fields: [sourceId], references: [id], onDelete: Cascade)
   /// Label, e.g. "Living room TiviMate".
   name             String
-  username         String          @unique
+  username         String            @unique
   /// Encrypted (not hashed) so the owner/admin can view it again to set up another device.
   passwordEnc      String
-  createdAt        DateTime        @default(now())
+  createdAt        DateTime          @default(now())
   lastUsedAt       DateTime?
   /// User-Agent of the app's own requests (login, channel list, guide), e.g. "TiviMate/5.1".
   lastUserAgent    String?
@@ -415,12 +416,13 @@ model PlayerLogin {
   lastListAt       DateTime?
   lastGuideAt      DateTime?
   /// Raise an alert when this device hasn't connected for AlertSettings.idleDays. Off for spare devices.
-  idleAlerts       Boolean         @default(true)
+  idleAlerts       Boolean           @default(true)
   /// True: the TV gets only its own channel list (PlayerChannel) instead of the playlist's visible channels.
-  customList       Boolean         @default(false)
+  customList       Boolean           @default(false)
   /// Films & series for this player too. Needs the playlist's switch as well. Off by default.
-  vodEnabled       Boolean         @default(false)
+  vodEnabled       Boolean           @default(false)
   events           PlayerEvent[]
+  problems         PlaybackProblem[]
   channels         PlayerChannel[]
   /// Channel ids this TV keeps from before a move to another playlist (see src/lib/tv-ids.ts).
   tvIds            TvChannelId[]
@@ -428,12 +430,12 @@ model PlayerLogin {
   pendingTvIds     Json?
   /// TV Tender app setup code (Settings → TV Tender apps): SHA-256 to look it up, encrypted so the admin can see it
   /// again. Works once and until appCodeExpiresAt; all three are cleared when it is used or cancelled.
-  appCodeHash      String?         @unique
+  appCodeHash      String?           @unique
   appCodeEnc       String?
   appCodeExpiresAt DateTime?
   /// Setup page for this TV, /tv/<token> (src/lib/setup-link.ts): SHA-256 of the token to look it up, encrypted so
   /// the admin can see the link again, when it was made and until when it works.
-  setupHash        String?         @unique
+  setupHash        String?           @unique
   setupEnc         String?
   setupAt          DateTime?
   setupExpiresAt   DateTime?
@@ -472,21 +474,26 @@ enum AlertKind {
   STREAMS_FULL
   NETWORK_UNDONE
   BACKUP_OLD
+  TV_PLAYBACK
+  CHANNEL_DOWN
 }
 
 /// Admin alerts (src/lib/alerts.ts). One row per problem: opened when first detected, updated while it
 /// lasts, resolved automatically when it clears. `key` identifies the problem (e.g. "idle:<loginId>").
 model Alert {
-  id         String    @id @default(cuid())
-  key        String
-  kind       AlertKind
-  title      String
-  detail     String?
+  id              String    @id @default(cuid())
+  key             String
+  kind            AlertKind
+  title           String
+  detail          String?
   /// Admin page to fix it from.
-  href       String?
-  openedAt   DateTime  @default(now())
-  lastSeenAt DateTime  @default(now())
-  resolvedAt DateTime?
+  href            String?
+  openedAt        DateTime  @default(now())
+  lastSeenAt      DateTime  @default(now())
+  resolvedAt      DateTime?
+  /// Sent to the admin's phone (src/lib/notify.ts): when it opened, and when it was fixed.
+  notifiedAt      DateTime?
+  fixedNotifiedAt DateTime?
 
   @@index([key, resolvedAt])
   @@index([resolvedAt, openedAt])
@@ -511,7 +518,50 @@ model AlertSettings {
   /// No backup that worked for this many days.
   backupOld        Boolean  @default(true)
   backupDays       Int      @default(3)
+  /// A TV that can't play, or a channel that fails on several TVs (reported by TV Tender Player).
+  playback         Boolean  @default(true)
   updatedAt        DateTime @updatedAt
+}
+
+/// A channel that wouldn't play on a TV, as TV Tender Player reports it (src/lib/playback.ts).
+model PlaybackProblem {
+  id        String      @id @default(cuid())
+  loginId   String
+  login     PlayerLogin @relation(fields: [loginId], references: [id], onDelete: Cascade)
+  channelId String?
+  onList    Channel?    @relation(fields: [channelId], references: [id], onDelete: SetNull)
+  /// The channel's name at the time.
+  channel   String
+  /// refused | no_answer | stopped | cant_play
+  reason    String
+  startedAt DateTime
+  /// The last report about it; the TV repeats it every 2 minutes while it lasts.
+  lastAt    DateTime
+  endedAt   DateTime?
+  /// Ended because the channel came back (else the viewer went elsewhere).
+  recovered Boolean     @default(false)
+  /// Something played on this TV after it: the TV itself is fine.
+  clearedAt DateTime?
+
+  @@index([loginId, lastAt])
+  @@index([lastAt])
+}
+
+/// Settings → Phone notifications: alerts sent through ntfy (src/lib/notify.ts). A single row (id 1).
+model NotifySettings {
+  id         Int       @id @default(1)
+  enabled    Boolean   @default(false)
+  server     String    @default("https://ntfy.sh")
+  /// Encrypted: whoever knows the topic can read the notifications.
+  topicEnc   String?
+  /// Access token for an own ntfy server, encrypted.
+  tokenEnc   String?
+  /// Names, channels and a link in the messages.
+  details    Boolean   @default(false)
+  /// Also when an alert is fixed.
+  resolved   Boolean   @default(true)
+  lastSentAt DateTime?
+  lastError  String?
 }
 
 /// The last backup, reported by install/backup.sh and windows/launcher.mjs (not by the app). A single row (id 1).
@@ -605,12 +655,12 @@ model GuideSettings {
 
 /// Settings → TV Tender apps (row id 1).
 model AppSettings {
-  id        Int      @id @default(1)
+  id           Int      @id @default(1)
   /// Setup codes for the TV Tender app, and this server answering the app's home-network search. Off until an admin turns it on.
-  tvApps    Boolean  @default(false)
+  tvApps       Boolean  @default(false)
   /// "Set up your first TV" on Home: steps the admin skipped (src/lib/first-setup.ts).
   setupSkipped String[] @default([])
-  updatedAt DateTime @updatedAt
+  updatedAt    DateTime @updatedAt
 }
 
 /// First-run setup: the one-time code printed in the log when there's no user yet (row id 1).

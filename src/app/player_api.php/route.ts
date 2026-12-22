@@ -5,6 +5,8 @@ import { playerLogo } from "@/lib/logos";
 import { recordDownload } from "@/lib/activity";
 import { OUTPUT_SELECT, listedChannels, listedGroups, type OutputChannel } from "@/lib/channel-list";
 import { authenticatePlayer, loginProblemResponse, noStore, playerChannelWhere, publicUrl, visibleChannelWhere, type PlayerContext } from "@/lib/player";
+import { savePlaybackReport } from "@/lib/playback";
+import { evaluateAlerts } from "@/lib/alerts";
 import { providerApiJson } from "@/lib/xtream";
 import { channelForTvId, tvIdOverrides } from "@/lib/tv-ids";
 import { streamsInUse } from "@/lib/streams";
@@ -230,6 +232,10 @@ async function handle(req: Request) {
       return json(await sportsJson(ctx, params));
     case "get_sports_teams":
       return json(await sportsTeamsJson());
+    // TV Tender Player saying a channel won't play, or plays again (not part of the Xtream API).
+    case "report":
+      if (await savePlaybackReport(ctx, params)) void evaluateAlerts().catch((err) => console.error("[alerts]", err instanceof Error ? err.message : err));
+      return json({ ok: true });
     default:
       // Unknown actions get an empty list, which keeps players happy.
       return json([]);

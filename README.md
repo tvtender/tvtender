@@ -374,7 +374,6 @@ See [CONTRIBUTING.md](CONTRIBUTING.md) before opening a pull request.
 
 ## Roadmap
 
-- Android app on the same API, for TV and phone, with alerts as notifications on the admin's phone
 - Profiles: PINs, favorites, kids restrictions
 - M3U playlist upload (a file instead of a URL)
 - One combined player login across all of a person's playlists, with failover

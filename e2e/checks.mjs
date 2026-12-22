@@ -1778,6 +1778,73 @@ export async function runChecks({ base: B, provider: PROV, shotsDir: SHOTS, chan
     expect((await names()) === before, "the TV's channels changed after the full list came back");
     return "3 of 9 listed: all kept, hidden category still hidden; full list back clears it";
   });
+  await step("Phone notifications: a TV that can't play is sent to ntfy without names, then with; fixed when something plays", async () => {
+    const ntfy = async (q = "") => (await fetch(`${PROV}/__ntfy${q}`)).json();
+    const form = () => page.locator("form.settings-form", { has: page.locator('input[name="resolved"]') });
+    const save = async (values, ok) => {
+      await page.goto(`${B}/admin/settings#phone`);
+      for (const [name, v] of Object.entries(values)) {
+        if (typeof v === "boolean") await form().locator(`input[name="${name}"]`).setChecked(v);
+        else {
+          if (!(await form().locator(`input[name="${name}"]`).isVisible())) await form().locator("summary").click();
+          await form().locator(`input[name="${name}"]`).fill(v);
+        }
+      }
+      await Promise.all([page.waitForURL(ok), form().getByRole("button", { name: "Save" }).click()]);
+    };
+    const report = (id, event, extra = "") => tvJson("report", `&stream_id=${id}&event=${event}${extra}`);
+    await page.goto(`${B}/admin/settings#phone`);
+    expect(!(await form().locator('input[name="enabled"]').isChecked()) && !(await text()).includes("Send a test"), "phone notifications aren't off at first");
+    await save({ server: `${PROV}/`, enabled: true }, /ok=ntfyOn/);
+    const topic = (await page.locator(".notify-topic code").innerText()).trim();
+    expect(/^tvtender-[a-z2-9]{14}$/.test(topic), `topic: ${topic}`);
+    await Promise.all([page.waitForURL(/ok=ntfyTest/), page.click('button:has-text("Send a test")')]);
+    await shot("10i-settings-phone");
+    let got = await ntfy("?clear=1");
+    // Only the test: what was already open isn't sent when it's turned on.
+    expect(got.length === 1 && got[0].topic === topic && /It works/.test(got[0].message), JSON.stringify(got));
+
+    // A hidden channel (BBC One) and two that fail: not enough yet. The third makes it an alert.
+    for (const id of [106, 100, 101]) await report(id, "trouble", "&reason=refused&since=20");
+    await new Promise((r) => setTimeout(r, 1500));
+    expect((await ntfy()).length === 0, `sent too early: ${JSON.stringify(await ntfy())}`);
+    await report(102, "trouble", "&reason=refused&since=20");
+    await until(async () => (await ntfy()).length === 1, "nothing sent for a TV that can't play", 15_000);
+    got = await ntfy("?clear=1");
+    expect(got[0].message === "A TV has a problem playing. Open TV Tender for details." && got[0].priority === 4, JSON.stringify(got));
+    expect(!/Mom|Living|CNN|http/.test(JSON.stringify(got)), `names or an address in it: ${JSON.stringify(got)}`);
+    await page.goto(`${B}/admin/alerts`);
+    const alerts = await innerTextOf(page.locator("main"));
+    expect(/Mom's Living room TV can't play channels/.test(alerts) && /3 channels failed: CNN, Fox News and MSNBC\./.test(alerts) && !/BBC/.test(alerts), alerts.replace(/\s+/g, " ").slice(0, 700));
+    await shot("09e-alert-playback");
+    await page.goto(`${B}/admin/users`);
+    const row = playerRow("Mom", "Living room");
+    if (!(await row.locator(".row-detail").isVisible())) await row.locator('button[aria-label^="Login and details"]').click();
+    expect(/MSNBC · refused by the provider \(still trying\)/.test((await innerTextOf(row)).replace(/\s+/g, " ")), "the problems aren't in the TV's details");
+    await shot("05g-playback-problems");
+
+    // ESPN plays: the TV is fine again.
+    await report(103, "ok");
+    await until(async () => (await ntfy()).length === 1, "not told it's fixed", 15_000);
+    expect((await ntfy("?clear=1"))[0].message === "Fixed: The TV is playing again.", "wrong fixed message");
+
+    // With details: names and a link. The ntfy server refusing shows in Settings, and the alert is sent later.
+    await save({ details: true }, /ok=ntfy(#|$)/);
+    await ntfy("?fail=1");
+    for (const id of [100, 101, 102]) await report(id, "trouble", "&reason=no_answer");
+    await until(async () => { await page.goto(`${B}/admin/settings`); return /The ntfy server refused the message/.test(await text()); }, "a refused message isn't shown", 15_000);
+    await ntfy("?fail=0");
+    await page.goto(`${B}/admin/alerts`);
+    await Promise.all([page.waitForURL(/ok=checked/), page.click('button:has-text("Check now")')]);
+    await until(async () => (await ntfy()).length === 1, "not sent after the server came back", 15_000);
+    got = await ntfy("?clear=1");
+    expect(got[0].title === "Mom's Living room TV can't play channels" && got[0].click?.startsWith(`${B}/admin/users`), JSON.stringify(got));
+    await report(103, "ok");
+    await until(async () => (await ntfy()).length === 1, "second fixed message missing", 15_000);
+    await save({ enabled: false, details: false }, /ok=ntfyOff/);
+    await ntfy("?clear=1");
+    return "test arrives; 3 failed channels = one message, no names; fixed after ESPN plays; with details names and a link; a refused message is retried";
+  });
   await step("Alerts: change idle days, save, check now", async () => {
     await page.goto(`${B}/admin/settings#alerts`);
     await page.fill('input[name="idleDays"]', "5");

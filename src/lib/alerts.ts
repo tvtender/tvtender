@@ -1,11 +1,13 @@
 // Admin alerts: problems the admin should hear about before a remote user notices. The scheduler
 // evaluates every rule; each problem opens one Alert row, which is updated while it lasts and
-// resolved automatically once it clears. Nothing is pushed anywhere yet: alerts show in the admin
-// pages and at /api/admin/alerts (for a future phone app's native notifications).
+// resolved automatically once it clears. Alerts show in the admin pages and at /api/admin/alerts, and go
+// to the admin's phone when that is turned on (notify.ts).
 import type { AlertKind, AlertSettings } from "@prisma/client";
 import { backupStatus } from "./backups";
 import { db } from "./db";
 import { readStatus, reasonText } from "./network";
+import { pushAlerts } from "./notify";
+import { playbackAlerts } from "./playback";
 import { isWindowsInstall } from "./updates";
 import { ownerLabel, possessive, userLabel } from "./users";
 
@@ -28,6 +30,7 @@ export const ALERT_DEFAULTS: AlertConfig = {
   streamsFull: false,
   backupOld: true,
   backupDays: 3,
+  playback: true,
 };
 
 /** Allowed range for each number setting (the settings form and the save action both use it). */
@@ -152,6 +155,8 @@ async function detect(now: number, cfg: AlertConfig): Promise<Found[]> {
       });
     }
   }
+
+  if (cfg.playback) found.push(...(await playbackAlerts(now)));
 
   if (cfg.backupOld) {
     const b = await backupStatus();
@@ -298,6 +303,7 @@ async function evaluate(now: number) {
   const cleared = open.filter((a) => !seen.has(a.key)).map((a) => a.id);
   if (cleared.length) await db.alert.updateMany({ where: { id: { in: cleared } }, data: { resolvedAt: at } });
   await db.alert.deleteMany({ where: { resolvedAt: { lt: new Date(now - KEEP_RESOLVED_DAYS * DAY) } } });
+  void pushAlerts(); // to the admin's phone, when that's on
   return seen.size;
 }
 
