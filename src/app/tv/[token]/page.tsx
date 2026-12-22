@@ -9,6 +9,7 @@ import { CopyField } from "@/components/CopyButton";
 import { decryptSecret } from "@/lib/crypto";
 import { pageBaseUrl } from "@/lib/page-url";
 import { playerHttpUrl } from "@/lib/player";
+import { DOWNLOADER_CODE } from "@/lib/player-app";
 import { findSetup } from "@/lib/setup-link";
 import { typedServerAddress } from "@/lib/tv-apps";
 import { possessive } from "@/lib/users";
@@ -16,8 +17,6 @@ import { possessive } from "@/lib/users";
 export const dynamic = "force-dynamic";
 // Says nothing about whose TV it is: messaging apps show this as the link's preview.
 export const metadata: Metadata = { title: "Set up a TV · TV Tender", description: "Steps to connect a TV", robots: { index: false, follow: false } };
-
-const PLAYER_RELEASES = "https://github.com/tvtender/tvtender-android/releases/latest";
 
 function Value({ label, children }: { label: string; children: React.ReactNode }) {
   return (
@@ -101,7 +100,7 @@ export default async function TvSetupPage({ params, searchParams }: { params: Pr
         </div>
         <p className="tv-foot">
           No app yet? Look for TiviMate or IPTV Smarters in the TV&apos;s app store.
-          {code && <> TV Tender Player is a <a href={PLAYER_RELEASES}>download</a>.</>}
+          {code && <> For TV Tender Player, install the app <strong>Downloader</strong> and enter <strong>{DOWNLOADER_CODE}</strong> there.</>}
         </p>
       </main>
     );
@@ -117,7 +116,7 @@ export default async function TvSetupPage({ params, searchParams }: { params: Pr
   const q = `username=${encodeURIComponent(login.username)}&password=${encodeURIComponent(password)}`;
   const steps: Record<string, React.ReactNode[]> = {
     tvtender: [
-      <>On the TV, open <strong>TV Tender Player</strong>.</>,
+      <>On the TV, open <strong>TV Tender Player</strong>. Not there yet? Install the app <strong>Downloader</strong> and enter <strong>{DOWNLOADER_CODE}</strong> in it.</>,
       <>Pick the server it found, or type this address:<Value label="Server address">{typedServerAddress(base)}</Value></>,
       <>Type this code:<div className="tv-value code">{code}</div></>,
     ],
