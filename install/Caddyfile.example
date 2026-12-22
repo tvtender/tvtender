@@ -38,7 +38,7 @@ tv.example.com {
 		header_up X-Real-IP {client_ip}
 	}
 
-	# Player URLs carry passwords (/live/<user>/<pass>/…, ?password=) and redirect Location
+	# Player URLs carry passwords (/live/<user>/<pass>/…, ?password=), setup links their key (/tv/<key>), and redirect Location
 	# headers carry the provider's login: keep them out of the access log.
 	log {
 		output file /var/log/caddy/tvtender-access.log
@@ -46,7 +46,7 @@ tv.example.com {
 			wrap json
 			fields {
 				resp_headers>Location delete
-				request>uri regexp "(password=)[^&]*|^(/(?:live|timeshift|movie|series)/[^/?]+/)[^/?]+(/)" "${1}${2}REDACTED${3}"
+				request>uri regexp "(password=)[^&]*|^(/(?:live|timeshift|movie|series)/[^/?]+/)[^/?]+(/)|^(/tv/)[^/?]+" "${1}${2}${4}REDACTED${3}"
 			}
 		}
 	}
@@ -77,7 +77,7 @@ http://tvp.example.com {
 			wrap json
 			fields {
 				resp_headers>Location delete
-				request>uri regexp "(password=)[^&]*|^(/(?:live|timeshift|movie|series)/[^/?]+/)[^/?]+(/)" "${1}${2}REDACTED${3}"
+				request>uri regexp "(password=)[^&]*|^(/(?:live|timeshift|movie|series)/[^/?]+/)[^/?]+(/)|^(/tv/)[^/?]+" "${1}${2}${4}REDACTED${3}"
 			}
 		}
 	}

@@ -1,20 +1,13 @@
-import { headers } from "next/headers";
 import { decryptSecret } from "@/lib/crypto";
+import { pageBaseUrl } from "@/lib/page-url";
 import { playerHttpUrl } from "@/lib/player";
 import { CopyCode, CopyField } from "@/components/CopyButton";
 
 type Login = { username: string; passwordEnc: string };
 
-async function baseUrl() {
-  const env = process.env.PUBLIC_URL?.replace(/\/+$/, "");
-  if (env) return env;
-  const h = await headers();
-  return `${h.get("x-forwarded-proto") ?? "https"}://${h.get("x-forwarded-host") ?? h.get("host")}`;
-}
-
 /** What a user types into TiviMate / IPTV Smarters ("Xtream Codes" login), plus M3U/EPG links. */
 export async function PlayerLoginDetails({ login }: { login: Login }) {
-  const base = await baseUrl();
+  const base = await pageBaseUrl();
   const password = decryptSecret(login.passwordEnc);
   const http = playerHttpUrl();
   const q = `username=${encodeURIComponent(login.username)}&password=${encodeURIComponent(password)}`;

@@ -95,7 +95,11 @@ export default async function HelpPage() {
           </li>
           <li>Channels and the guide load. You shouldn&apos;t need to touch this TV again.</li>
         </ol>
-        <p className="hint">Apps without an Xtream option can use the M3U and EPG links under the same details.</p>
+        <p className="hint">
+          Not at the TV yourself? Under the same details, click <em>Create setup link</em>: whoever is there scans the code or
+          opens the link on a phone and gets these steps with everything to type in. It stops working once the TV
+          connects, or after 7 days. Apps without an Xtream option can use the M3U and EPG links.
+        </p>
       </div>
 
       <h2>Everyday tasks</h2>

@@ -431,6 +431,12 @@ model PlayerLogin {
   appCodeHash      String?         @unique
   appCodeEnc       String?
   appCodeExpiresAt DateTime?
+  /// Setup page for this TV, /tv/<token> (src/lib/setup-link.ts): SHA-256 of the token to look it up, encrypted so
+  /// the admin can see the link again, when it was made and until when it works.
+  setupHash        String?         @unique
+  setupEnc         String?
+  setupAt          DateTime?
+  setupExpiresAt   DateTime?
 
   @@index([userId])
   @@index([sourceId])
@@ -587,6 +593,8 @@ model AppSettings {
   id        Int      @id @default(1)
   /// Setup codes for the TV Tender app, and this server answering the app's home-network search. Off until an admin turns it on.
   tvApps    Boolean  @default(false)
+  /// "Set up your first TV" on Home: steps the admin skipped (src/lib/first-setup.ts).
+  setupSkipped String[] @default([])
   updatedAt DateTime @updatedAt
 }
 
