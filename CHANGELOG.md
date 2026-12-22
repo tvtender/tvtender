@@ -2,11 +2,11 @@
 
 What changed in each release. Updating: run the installer again (see the README).
 
-## Unreleased
+## 0.9.12 (2026-12-22)
 
-- TV Tender and TV Tender Player tell each other when one is too old for the other. On People, a TV with an old app shows "app update" and its details say what to do; the app (from 0.3.1 on) says it under Settings → About, with the update button.
-- TV Tender Player installs with a short code: open the app Downloader on the TV and enter 6976989. The setup page for a TV says so too.
-- The website and README are simpler, with a page for choosing a TV app.
+- TV Tender and TV Tender Player tell each other when one is too old for the other. On People, a TV with an old app shows "app update" and its details say what to do; the app (from 0.3.1 on) says it under Settings → About, with the update button (#61).
+- TV Tender Player installs with a short code: open the app Downloader on the TV and enter 6976989. The setup page for a TV says so too (#61).
+- The website and README are simpler, with a page for choosing a TV app (#61).
 
 ## 0.9.11 (2026-12-21)
 
