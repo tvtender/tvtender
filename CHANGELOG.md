@@ -2,14 +2,14 @@
 
 What changed in each release. Updating: run the installer again (see the README).
 
-## Unreleased
+## 0.9.15 (2026-12-22)
 
-- **Lighter on the server.** A guide refresh and a channel sync now write only what changed instead of everything: the database stays about a third of the size, small servers have more memory free, and refreshes finish sooner. TVs get their channel list about a third faster, and the Guide and Logos pages open in about half the time. The first start after this update tidies up the database once, which takes a few seconds.
-- The download is about 117 MB smaller once unpacked.
-- Match guides now leaves out channels in hidden categories.
-- On a phone: the selected tab is always in view, People and Sports no longer scroll sideways with long playlist names, alert settings read as sentences, and links are easier to tap.
-- A guide feed's address no longer shows the user name and password in it.
-- Browser tabs say which page they are (Home, People, or the playlist's name). Settings → Phone notifications has its own link at the top. Red text is easier to read, and a long playlist name no longer breaks up the rows on People.
+- **Lighter on the server.** A guide refresh and a channel sync now write only what changed instead of everything: the database stays about a third of the size, small servers have more memory free, and refreshes finish sooner. TVs get their channel list about a third faster, and the Guide and Logos pages open in about half the time. The first start after this update tidies up the database once, which takes a few seconds (#67).
+- The download is about 117 MB smaller once unpacked (#67).
+- Match guides now leaves out channels in hidden categories (#67).
+- On a phone: the selected tab is always in view, People and Sports no longer scroll sideways with long playlist names, alert settings read as sentences, and links are easier to tap (#67).
+- A guide feed's address no longer shows the user name and password in it (#67).
+- Browser tabs say which page they are (Home, People, or the playlist's name). Settings → Phone notifications has its own link at the top. Red text is easier to read, and a long playlist name no longer breaks up the rows on People (#67).
 
 ## 0.9.14 (2026-12-22)
 
