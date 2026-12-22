@@ -173,6 +173,10 @@ export default async function HelpPage() {
             <em>Hide matching</em>. Then click <em>Hide them</em> next to &quot;New categories start visible&quot;, so categories the provider adds later
             stay hidden too.
           </p>
+          <p>
+            For a single channel, open the playlist&apos;s <em>Guide</em> tab, find it under <em>All</em> and choose{" "}
+            <em>Hide channel</em> in its <em>⋯</em> menu.
+          </p>
         </Task>
         <Task title="The guide (EPG) is missing for some channels">
           <p>
