@@ -13,6 +13,10 @@ talking anyone through a settings menu on the phone.
 **Video never goes through your server.** Players ask TV Tender for the channel list and guide; when they start
 a channel they get a redirect and stream straight from the provider. A Raspberry Pi or a 1 GB VPS is plenty.
 
+[![Watch the 1-minute demo: the TV guide in TV Tender Player](site/img/demo-poster.webp)](https://tvtender.app/#demo)
+
+**[Watch the 1-minute demo](https://tvtender.app/#demo)**
+
 ![Admin home: everyone's TVs at a glance](site/img/admin-home.webp)
 
 > [!IMPORTANT]
