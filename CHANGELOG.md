@@ -2,9 +2,9 @@
 
 What changed in each release. Updating: run the installer again (see the README).
 
-## Unreleased
+## 0.9.13 (2026-12-22)
 
-- The admin pages show when they're busy. Hiding or showing a category changes the row at once and the button spins until it's saved, "fine-tune", filters and tabs show the loading bar, and buttons that gave no sign they were working now do.
+- The admin pages show when they're busy. Hiding or showing a category changes the row at once and the button spins until it's saved, "fine-tune", filters and tabs show the loading bar, and buttons that gave no sign they were working now do (#65).
 
 ## 0.9.12 (2026-12-22)
 
