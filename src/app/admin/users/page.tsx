@@ -283,9 +283,9 @@ export default async function PeoplePage({
                     <form action={setUserDisabled}>
                       <input type="hidden" name="userId" value={u.id} />
                       <input type="hidden" name="disabled" value={String(!u.disabled)} />
-                      <button type="submit" className={u.disabled ? "secondary" : "danger"}>
+                      <SubmitButton className={u.disabled ? "secondary" : "danger"} pendingText="Saving…">
                         {u.disabled ? "Enable" : "Disable"}
-                      </button>
+                      </SubmitButton>
                     </form>
                   )}
                   {signIn ? (
@@ -301,14 +301,14 @@ export default async function PeoplePage({
                           autoComplete="new-password"
                           aria-label={`New password for ${label}`}
                         />
-                        <button type="submit" className="secondary">Reset password</button>
+                        <SubmitButton className="secondary" pendingText="Saving…">Reset password</SubmitButton>
                       </form>
                       {!isSelf && u.role !== "ADMIN" && (
                         <form action={removeSignIn}>
                           <input type="hidden" name="userId" value={u.id} />
-                          <button type="submit" className="link" title="Signs them out; playlists and players stay">
+                          <SubmitButton className="link" title="Signs them out; playlists and players stay" pendingText="Saving…">
                             Remove website login
-                          </button>
+                          </SubmitButton>
                         </form>
                       )}
                     </>
@@ -325,7 +325,7 @@ export default async function PeoplePage({
                         autoComplete="new-password"
                         aria-label={`Password for ${label}`}
                       />
-                      <button type="submit" className="secondary">Allow website login</button>
+                      <SubmitButton className="secondary" pendingText="Saving…">Allow website login</SubmitButton>
                     </form>
                   )}
                 </div>
@@ -336,7 +336,7 @@ export default async function PeoplePage({
                       <input type="checkbox" name="confirm" required />
                       Delete {label} for good
                     </label>
-                    <button type="submit" className="danger">Delete person</button>
+                    <SubmitButton className="danger" pendingText="Deleting…">Delete person</SubmitButton>
                     <span className="muted" style={small}>
                       {u.sources.length > 0
                         ? `${u.sources.length} playlist${u.sources.length === 1 ? " goes" : "s go"} back to unassigned`
@@ -391,7 +391,7 @@ export default async function PeoplePage({
                           <input type="hidden" name="id" value={s.id} />
                           <input type="hidden" name="ownerUserId" value="" />
                           <input type="hidden" name="back" value="users" />
-                          <button type="submit" className="menu-item">Unassign (back to the pool)</button>
+                          <SubmitButton className="menu-item" pendingText="Saving…">Unassign (back to the pool)</SubmitButton>
                         </form>
                       </Menu>
                     )}
@@ -498,14 +498,14 @@ export default async function PeoplePage({
                         <form action={setIdleAlerts}>
                           <input type="hidden" name="id" value={l.id} />
                           <input type="hidden" name="on" value={l.idleAlerts ? "0" : "1"} />
-                          <button type="submit" className="menu-item" title={`Alert when this player hasn't connected for ${idleDays} days`}>
+                          <SubmitButton className="menu-item" title={`Alert when this player hasn't connected for ${idleDays} days`} pendingText="Saving…">
                             {l.idleAlerts ? "Idle alerts: on (turn off for a spare player)" : "Idle alerts: off (turn on)"}
-                          </button>
+                          </SubmitButton>
                         </form>
                         <Link href={`/admin/sources/${l.sourceId}/players`} className="menu-item">Open its playlist</Link>
                         <form action={revokePlayerLogin}>
                           <input type="hidden" name="id" value={l.id} />
-                          <button type="submit" className="menu-item danger">Revoke (stops working now)</button>
+                          <SubmitButton className="menu-item danger" pendingText="Revoking…">Revoke (stops working now)</SubmitButton>
                         </form>
                       </Menu>
                     }

@@ -12,6 +12,7 @@ export function SubmitButton({
   children,
   pendingText = "Working…",
   className,
+  style,
   disabled,
   title,
   confirm,
@@ -21,6 +22,7 @@ export function SubmitButton({
   children: React.ReactNode;
   pendingText?: string;
   className?: string;
+  style?: React.CSSProperties;
   disabled?: boolean;
   title?: string;
   /** Asks first; the form isn't sent unless the admin agrees. */
@@ -37,7 +39,7 @@ export function SubmitButton({
   }, [status.pending]);
   const pending = status.pending && (formAction || shared ? clicked : true);
   return (
-    <button type="submit" formAction={formAction} className={className} disabled={disabled || status.pending} aria-busy={pending} title={title}
+    <button type="submit" formAction={formAction} className={className} style={style} disabled={disabled || status.pending} aria-busy={pending} title={title}
       onClick={(e) => {
         if (confirm && !window.confirm(confirm)) return e.preventDefault();
         setClicked(true);

@@ -1,11 +1,12 @@
 "use client";
 
-import { usePathname } from "next/navigation";
+import { usePathname, useSearchParams } from "next/navigation";
 import { useEffect, useSyncExternalStore } from "react";
 
 // While the next page is being made on the server, the old one stays on screen with no sign that the click
-// did anything. A click on a link to another page starts a thin bar along the top edge, and that page's tab
-// in the top bar takes the underline at once (see NavLink). Both go when the new page is there.
+// did anything. A click on a link to another page, or to this one with another filter or tab (?group=US), starts a
+// thin bar along the top edge, and that page's tab in the top bar takes the underline at once (see NavLink). Search
+// forms start it too. Both go when the new page is there.
 
 let pending: string | null = null;
 const listeners = new Set<() => void>();
@@ -27,10 +28,11 @@ export function usePendingPath(): string | null {
 /** The bar itself, once per top bar. Watches link clicks anywhere on the page. */
 export function NavProgress() {
   const path = usePathname();
+  const query = useSearchParams().toString();
   const to = usePendingPath();
 
   // The new page is showing: done.
-  useEffect(() => setPending(null), [path]);
+  useEffect(() => setPending(null), [path, query]);
 
   useEffect(() => {
     const onClick = (e: MouseEvent) => {
@@ -38,14 +40,23 @@ export function NavProgress() {
       const a = (e.target as Element | null)?.closest?.("a");
       if (!a || !a.href || a.target === "_blank" || a.hasAttribute("download")) return;
       const url = new URL(a.href, location.href);
-      // Only a different page here: not another site, not a #section or ?tab on this same page.
-      if (url.origin !== location.origin || url.pathname === location.pathname) return;
+      // Only something this site has to make: not another site, not a #section or this very page again.
+      if (url.origin !== location.origin || (url.pathname === location.pathname && url.search === location.search)) return;
       setPending(url.pathname);
+    };
+    // A search or filter form loads the page again with its fields in the address.
+    const onSubmit = (e: SubmitEvent) => {
+      const form = e.target as HTMLFormElement;
+      if (!e.defaultPrevented && form.getAttribute("method")?.toLowerCase() === "get") setPending(location.pathname);
     };
     // Capture phase: Next's <Link> calls preventDefault on the click (it navigates itself), so by the time the click
     // bubbles up to the document it looks cancelled.
     document.addEventListener("click", onClick, true);
-    return () => document.removeEventListener("click", onClick, true);
+    document.addEventListener("submit", onSubmit);
+    return () => {
+      document.removeEventListener("click", onClick, true);
+      document.removeEventListener("submit", onSubmit);
+    };
   }, []);
 
   // A page that never comes (an error, a lost connection) doesn't leave the bar running for good.

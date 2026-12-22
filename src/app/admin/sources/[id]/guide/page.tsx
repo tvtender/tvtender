@@ -18,6 +18,7 @@ import { WATCHED_DAYS, recentPlays } from "@/lib/epg/watched";
 import { visibleChannelWhere } from "@/lib/player";
 import { Status } from "@/components/Status";
 import { timeAgo } from "@/lib/status";
+import { SubmitButton } from "@/components/SubmitButton";
 
 /** "25 min left", "1 h 10 min left". */
 function minutesLeft(stop: Date, now: Date) {
@@ -285,26 +286,26 @@ export default async function GuideMatchPage({
                           <form key={`${s.feedId}|${s.xmltvId}`} action={setChannelGuide}>
                             <input type="hidden" name="id" value={c.id} />
                             <input type="hidden" name="value" value={`${s.feedId}|${s.xmltvId}`} />
-                            <button type="submit" className="secondary sm" title={`Use ${s.xmltvId} · ${feedName.get(s.feedId)}`}>
+                            <SubmitButton className="secondary sm" title={`Use ${s.xmltvId} · ${feedName.get(s.feedId)}`} pendingText="">
                               {s.name}
-                            </button>
+                            </SubmitButton>
                           </form>
                         ))}
                         <form action={setChannelGuide}>
                           <input type="hidden" name="id" value={c.id} />
                           <input name="value" className="sm" placeholder="guide id" aria-label={`Guide id for ${c.name}`} style={{ width: 120 }} />
-                          <button type="submit" className="secondary sm">Set</button>
+                          <SubmitButton className="secondary sm" pendingText="">Set</SubmitButton>
                         </form>
                         <Menu label={`More for ${c.name}`}>
                           {c.epgMatchHow === "manual" ? (
                             <form action={clearChannelGuide}>
                               <input type="hidden" name="id" value={c.id} />
-                              <button type="submit" className="menu-item">Back to automatic</button>
+                              <SubmitButton className="menu-item" pendingText="Saving…">Back to automatic</SubmitButton>
                             </form>
                           ) : (
                             <form action={setNoGuide}>
                               <input type="hidden" name="id" value={c.id} />
-                              <button type="submit" className="menu-item">{c.epgMatch ? "Wrong match: no guide" : "No guide for this channel"}</button>
+                              <SubmitButton className="menu-item" pendingText="Saving…">{c.epgMatch ? "Wrong match: no guide" : "No guide for this channel"}</SubmitButton>
                             </form>
                           )}
                         </Menu>

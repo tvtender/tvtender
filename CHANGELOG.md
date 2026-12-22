@@ -2,6 +2,10 @@
 
 What changed in each release. Updating: run the installer again (see the README).
 
+## Unreleased
+
+- The admin pages show when they're busy. Hiding or showing a category changes the row at once and the button spins until it's saved, "fine-tune", filters and tabs show the loading bar, and buttons that gave no sign they were working now do.
+
 ## 0.9.12 (2026-12-22)
 
 - TV Tender and TV Tender Player tell each other when one is too old for the other. On People, a TV with an old app shows "app update" and its details say what to do; the app (from 0.3.1 on) says it under Settings → About, with the update button (#61).

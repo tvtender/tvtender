@@ -130,9 +130,9 @@ export default async function LogosPage({
             <input type="hidden" name="sourceId" value={id} />
             <input type="hidden" name="back" value={here} />
             <input type="hidden" name="on" value={prefer ? "0" : "1"} />
-            <button type="submit" className="link" style={{ fontSize: 13 }}>
+            <SubmitButton className="link" style={{ fontSize: 13 }} pendingText="Saving…">
               {prefer ? "Use provider logos first" : "Prefer free logos"}
-            </button>
+            </SubmitButton>
           </form>
         </div>
 
@@ -171,9 +171,9 @@ export default async function LogosPage({
                               <input type="hidden" name="id" value={c.id} />
                               <input type="hidden" name="back" value={here} />
                               <input type="hidden" name="value" value={o.key} />
-                              <button type="submit" className="logo-pick" title={`Use the ${o.label} logo`}>
+                              <SubmitButton className="logo-pick" title={`Use the ${o.label} logo`} pendingText="">
                                 <LogoThumb src={o.src} label={o.label} />
-                              </button>
+                              </SubmitButton>
                             </form>
                           ) : (
                             <LogoThumb key={o.key} src={o.src} label={o.label} active={active} />
@@ -189,14 +189,14 @@ export default async function LogosPage({
                           <input type="hidden" name="back" value={here} />
                           <input type="hidden" name="value" value="url" />
                           <input name="url" type="url" className="sm" placeholder="https://…/logo.png" aria-label={`Logo URL for ${c.displayName ?? c.name}`} style={{ width: 150 }} />
-                          <button type="submit" className="secondary sm">Set</button>
+                          <SubmitButton className="secondary sm" pendingText="">Set</SubmitButton>
                         </form>
                         <Menu label={`More for ${c.displayName ?? c.name}`}>
                           <form action={setChannelLogo}>
                             <input type="hidden" name="id" value={c.id} />
                             <input type="hidden" name="back" value={here} />
                             <input type="hidden" name="value" value={c.logoOverride ? "auto" : "none"} />
-                            <button type="submit" className="menu-item">{c.logoOverride ? "Back to automatic" : "No logo"}</button>
+                            <SubmitButton className="menu-item" pendingText="Saving…">{c.logoOverride ? "Back to automatic" : "No logo"}</SubmitButton>
                           </form>
                         </Menu>
                       </div>

@@ -1,7 +1,6 @@
 import Link from "next/link";
 import { ArrowLeft } from "lucide-react";
 import { SourceHeader } from "../SourceHeader";
-import { Status } from "@/components/Status";
 import { MessageBar } from "@/components/MessageBar";
 import { notFound } from "next/navigation";
 import { requireAdmin } from "@/lib/auth";
@@ -13,10 +12,9 @@ import {
   applyCategoryGroups,
   bulkCategories,
   setNewCategories,
-  skipCategory,
   skipHiddenCategories,
-  toggleCategory,
 } from "../../player-actions";
+import { CategoryRow } from "./CategoryRow";
 import { GroupPicker } from "./GroupPicker";
 
 export default async function CategoriesPage({
@@ -201,35 +199,7 @@ export default async function CategoriesPage({
                 </thead>
                 <tbody>
                   {list.map((c) => (
-                    <tr key={c.id} className={c.hidden ? "off" : undefined}>
-                      <td>{c.name}</td>
-                      <td>{c.count.toLocaleString()}<span className="m-label"> channel{c.count === 1 ? "" : "s"}</span></td>
-                      <td>
-                        {c.skipped ? (
-                          <Status tone="neutral" label="Not imported" />
-                        ) : c.hidden ? (
-                          <Status tone="neutral" label="Hidden" />
-                        ) : (
-                          <Status tone="success" label="Visible" />
-                        )}
-                      </td>
-                      <td className="row-actions">
-                        {c.hidden && !c.skipped && (
-                          <form action={skipCategory}>
-                            <input type="hidden" name="id" value={c.id} />
-                            <button type="submit" className="link sm" title="Remove its channels and skip it at every sync">
-                              Don&apos;t import
-                            </button>
-                          </form>
-                        )}
-                        <form action={toggleCategory}>
-                          <input type="hidden" name="id" value={c.id} />
-                          <button type="submit" className="secondary sm" title={c.skipped ? "Imports its channels with a sync started now" : undefined}>
-                            {c.hidden ? "Show" : "Hide"}
-                          </button>
-                        </form>
-                      </td>
-                    </tr>
+                    <CategoryRow key={c.id} category={{ id: c.id, name: c.name, count: c.count, hidden: c.hidden, skipped: c.skipped }} />
                   ))}
                 </tbody>
               </table>
