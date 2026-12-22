@@ -39,7 +39,10 @@ export default async function CategoriesPage({
   const all = rows.map((c) => ({ ...c, count: c.skipped ? c.providerChannels : c._count.channels }));
   const groups = summarizeGroups(all);
   const visible = all.filter((c) => !c.hidden);
-  const visibleChannels = visible.reduce((n, c) => n + c.count, 0);
+  // Channels hidden one by one (Guide tab) are in a visible category, but players don't see them.
+  const hiddenOneByOne = await db.channel.count({ where: { sourceId: id, hidden: true, category: { is: { hidden: false } } } });
+  const storedVisible = visible.reduce((n, c) => n + c.count, 0);
+  const visibleChannels = storedVisible - hiddenOneByOne;
   const hiddenStored = all.filter((c) => c.hidden && !c.skipped);
   const hiddenStoredChannels = hiddenStored.reduce((n, c) => n + c.count, 0);
   const skipped = all.filter((c) => c.skipped);
@@ -97,7 +100,7 @@ export default async function CategoriesPage({
       {(hiddenStoredChannels > 0 || skipped.length > 0) && (
         <div className="card import-card">
           <div>
-            <strong>{(visibleChannels + hiddenStoredChannels).toLocaleString()}</strong> channels stored
+            <strong>{(storedVisible + hiddenStoredChannels).toLocaleString()}</strong> channels stored
             {hiddenStoredChannels > 0 && (
               <>, of which <strong>{hiddenStoredChannels.toLocaleString()}</strong> are in hidden categories</>
             )}

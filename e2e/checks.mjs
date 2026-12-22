@@ -1386,6 +1386,58 @@ export async function runChecks({ base: B, provider: PROV, shotsDir: SHOTS, chan
     expect(/Event guide/.test(evRow) && /Now: Upcoming: Bills vs Jets/.test(evRow), `event row: ${evRow}`);
     return "NHL Network listed first; CNN shows Now: CNN Live; event slot gets Upcoming: Bills vs Jets";
   });
+  await step("Guide: Hide channel takes it off TVs and leaves the row with an Undo; a sync keeps it hidden; Show on the Hidden tab brings it back", async () => {
+    const guide = `${B}/admin/sources/${alice}/guide`;
+    const q = `username=${living.username}&password=${living.password}`;
+    const onTv = async () => (await (await admin.request.get(`${B}/player_api.php?${q}&action=get_live_streams`)).json()).some((s) => s.name === "ESPN");
+    const plays = async () => (await admin.request.get(`${B}/live/${living.username}/${living.password}/103.ts`, { maxRedirects: 0 })).status();
+    const row = page.locator("table.dense tbody tr").filter({ hasText: /^\s*ESPN/ });
+    const hide = async () => {
+      await row.locator("summary").click();
+      await row.getByRole("button", { name: "Hide channel" }).click();
+      await row.getByRole("button", { name: "Undo" }).waitFor();
+    };
+    await page.goto(`${guide}?show=all`);
+    expect((await page.locator(".tabs a", { hasText: "Hidden" }).count()) === 0, "Hidden tab with nothing hidden");
+    expect((await onTv()) && (await plays()) === 302, "ESPN isn't on the TV to start with");
+    const rows = await page.locator("table.dense tbody tr").count();
+    await hide();
+    expect(!(await onTv()), "still on the TV");
+    expect((await plays()) === 404, `a hidden channel still plays: ${await plays()}`);
+    expect((await page.locator("table.dense tbody tr").count()) === rows, "the list jumped");
+    await shot("11d-guide-hide-channel");
+    await row.getByRole("button", { name: "Undo" }).click();
+    await until(onTv, "Undo didn't bring it back");
+    await row.locator("summary").waitFor();
+    // Saving fails: the row goes back to how it was and says so.
+    const fail = (route) => (route.request().method() === "POST" ? route.abort() : route.continue());
+    await page.route(/\/guide/, fail);
+    await row.locator("summary").click();
+    await row.getByRole("button", { name: "Hide channel" }).click();
+    await page.getByText("Couldn't save that. Try again.").waitFor({ timeout: 5000 });
+    await page.unroute(/\/guide/, fail);
+    // That failure is ours, not the app's.
+    const ours = problems.findIndex((x) => x.includes("/guide?show=all") && x.includes("ERR_FAILED"));
+    if (ours >= 0) problems.splice(ours, 1);
+    expect(await onTv(), "hidden although saving failed");
+    await hide();
+    // Hidden through a sync.
+    await providerSyncs(true);
+    await page.goto(`${B}/admin/sources/${alice}`);
+    await page.getByRole("button", { name: "Sync channels now" }).click();
+    await until(async () => (await providerSyncs()).length > 0, "no sync", 20_000);
+    await until(async () => {
+      await page.goto(`${guide}?show=hidden`);
+      return (await page.getByRole("button", { name: "Sync channels now" }).count()) === 1;
+    }, "sync didn't end", 30_000);
+    expect(!(await onTv()), "the sync showed it again");
+    expect((await page.locator(".tabs a.active").innerText()) === "Hidden (1)", "Hidden tab wrong");
+    await shot("11e-guide-hidden");
+    await row.getByRole("button", { name: "Show" }).click();
+    await until(onTv, "Show didn't bring it back");
+    await row.waitFor({ state: "detached" });
+    return "off the TV and its play link, back with Undo and with Show; kept through a sync; a failed save says so";
+  });
   await step("A feed that leaves a channel out for one download doesn't blank its guide", async () => {
     await admin.request.get(`${PROV}/__drop?ch=CNN.us`);
     const done = () => (appLog().match(/\[guide\] refresh done/g) ?? []).length;

@@ -502,7 +502,9 @@ input.sm { min-height: 24px; height: 24px; padding: 1px 6px; font-size: 12px; }
 .pager { display: flex; align-items: center; gap: 12px; justify-content: flex-end; font-size: 13px; margin-top: 8px; }
 .pager .muted { margin-right: auto; }
 .hint { font-size: 12px; color: var(--muted); margin: 6px 0 0; }
-tr.off td:not(:last-child) { opacity: 0.55; }
+/* Faded text, not a faded cell: that would fade its part of the line under the row too. */
+tr.off td:not(:last-child) { color: color-mix(in srgb, var(--text) 55%, transparent); }
+tr.off td:not(:last-child) > * { opacity: 0.55; }
 a.button-link { display: inline-flex; align-items: center; gap: 4px; min-height: 32px; padding: 4px 12px; border-radius: var(--radius); background: var(--brand); color: #fff; font-weight: 600; font-size: 14px; }
 a.button-link:hover { background: var(--brand-hover); text-decoration: none; }
 a.button-link.secondary { background: transparent; color: var(--text); border: 1px solid var(--stroke); font-weight: 500; }
@@ -515,6 +517,7 @@ a.button-link.secondary:hover { background: var(--panel-2); border-color: #666; 
 .rules .rule + .rule, .rules .rule + .list-row { border-top: 1px solid var(--border); }
 .count-pill { font-size: 12px; font-weight: 600; color: var(--text); background: var(--panel-2); border-radius: 999px; padding: 0 7px; line-height: 18px; }
 table.dense .status { white-space: normal; }
+table.dense td > .status { display: flex; } /* level with the text in the other cells */
 summary.button-summary { list-style: none; display: inline-flex; align-items: center; min-height: 24px; padding: 1px 8px; font-size: 12px; font-weight: 600; border: 1px solid var(--stroke); border-radius: var(--radius); background: var(--panel); cursor: pointer; white-space: nowrap; }
 summary.button-summary::-webkit-details-marker { display: none; }
 summary.button-summary:hover { background: var(--panel-2); }
@@ -758,8 +761,10 @@ input.mono { font-family: ui-monospace, Consolas, monospace; letter-spacing: 0.0
 .import-card { display: flex; align-items: center; justify-content: space-between; gap: 16px; flex-wrap: wrap; }
 .import-card > div { flex: 1 1 320px; min-width: 0; }
 .inline-form { display: inline-flex; align-items: center; gap: 6px; }
+/* Inside a cell, never on the <td> itself: a flex cell gets its own height and breaks the line between rows. */
 .row-actions { display: flex; justify-content: flex-end; align-items: center; gap: 12px; white-space: nowrap; }
 .row-actions form { margin: 0; }
+.row-actions button.secondary { min-width: 58px; } /* the same width while it spins */
 
 /* Playlist pages: one row of tabs under the playlist's name */
 .page-tabs { display: flex; gap: 2px; border-bottom: 1px solid var(--border); margin: -4px 0 16px; overflow-x: auto; scrollbar-width: none; }

@@ -26,31 +26,33 @@ export function CategoryRow({ category: c }: { category: Category }) {
           <Status tone="success" label="Visible" />
         )}
       </td>
-      <td className="row-actions">
-        {c.hidden && !c.skipped && (
+      <td>
+        <div className="row-actions">
+          {c.hidden && !c.skipped && (
+            <form
+              action={async (formData) => {
+                setNow({ hidden: true, skipped: true });
+                await skipCategory(formData);
+              }}
+            >
+              <input type="hidden" name="id" value={c.id} />
+              <SubmitButton className="link sm" pendingText="" title="Remove its channels and skip it at every sync">
+                Don&apos;t import
+              </SubmitButton>
+            </form>
+          )}
           <form
             action={async (formData) => {
-              setNow({ hidden: true, skipped: true });
-              await skipCategory(formData);
+              setNow({ hidden: !c.hidden, skipped: false });
+              await toggleCategory(formData);
             }}
           >
             <input type="hidden" name="id" value={c.id} />
-            <SubmitButton className="link sm" pendingText="" title="Remove its channels and skip it at every sync">
-              Don&apos;t import
+            <SubmitButton className="secondary sm" pendingText="" title={c.skipped ? "Imports its channels with a sync started now" : undefined}>
+              {c.hidden ? "Show" : "Hide"}
             </SubmitButton>
           </form>
-        )}
-        <form
-          action={async (formData) => {
-            setNow({ hidden: !c.hidden, skipped: false });
-            await toggleCategory(formData);
-          }}
-        >
-          <input type="hidden" name="id" value={c.id} />
-          <SubmitButton className="secondary sm" pendingText="" title={c.skipped ? "Imports its channels with a sync started now" : undefined}>
-            {c.hidden ? "Show" : "Hide"}
-          </SubmitButton>
-        </form>
+        </div>
       </td>
     </tr>
   );

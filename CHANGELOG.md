@@ -2,6 +2,11 @@
 
 What changed in each release. Updating: run the installer again (see the README).
 
+## Unreleased
+
+- **Hide a single channel.** On a playlist's Guide page, open a channel's ⋯ menu and choose Hide channel: the playlist's TVs stop getting it, and syncs keep it hidden. Undo it right there, or later on the new Hidden tab. A TV with its own channel list keeps the channels on its list.
+- Categories and Movies & series: the lines between rows run straight across again.
+
 ## 0.9.13 (2026-12-22)
 
 - The admin pages show when they're busy. Hiding or showing a category changes the row at once and the button spins until it's saved, "fine-tune", filters and tabs show the loading bar, and buttons that gave no sign they were working now do (#65).
