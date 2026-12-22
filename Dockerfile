@@ -24,8 +24,9 @@ RUN npm install -g prisma@6.19.3 && npm cache clean --force
 
 COPY --from=builder --chown=node:node /app/.next/standalone ./
 COPY --from=builder --chown=node:node /app/.next/static ./.next/static
+# The Prisma client itself comes with the standalone build, cut down to what is used. (All of node_modules/@prisma would
+# add 117 MB: engines for the command line, which has its own above, and drivers for other databases.)
 COPY --from=builder --chown=node:node /app/node_modules/.prisma ./node_modules/.prisma
-COPY --from=builder --chown=node:node /app/node_modules/@prisma ./node_modules/@prisma
 COPY --from=builder --chown=node:node /app/node_modules/bcryptjs ./node_modules/bcryptjs
 COPY --chown=node:node prisma ./prisma
 # Shown on Admin → Settings → About this server (the build workflow passes the commit).

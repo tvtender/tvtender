@@ -89,9 +89,9 @@ export default async function SourceSettings({
           </div>
         </form>
 
-        <form action={deleteSource} className="inline danger-zone">
+        <form action={deleteSource} className="inline danger-zone" style={{ alignItems: "center" }}>
           <input type="hidden" name="id" value={id} />
-          <label style={{ display: "flex", alignItems: "center", gap: "6px" }}>
+          <label style={{ display: "flex", alignItems: "center", gap: "6px", margin: 0 }}>
             <input type="checkbox" name="confirm" required /> Delete this playlist and all its channels and guide data
           </label>
           <SubmitButton className="danger" pendingText="Deleting…">Delete playlist</SubmitButton>

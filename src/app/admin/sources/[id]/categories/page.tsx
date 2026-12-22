@@ -36,13 +36,15 @@ export default async function CategoriesPage({
     select: { id: true, name: true, hidden: true, skipped: true, providerChannels: true, _count: { select: { channels: true } } },
   });
   // Categories that aren't imported have no stored channels; show what the provider listed at the last sync.
-  const all = rows.map((c) => ({ ...c, count: c.skipped ? c.providerChannels : c._count.channels }));
+  // Channels hidden one by one (Guide tab) are in a category that may be visible, but players don't see them.
+  const oneByOne = new Map(
+    (await db.channel.groupBy({ by: ["categoryId"], where: { sourceId: id, hidden: true }, _count: { _all: true } })).map((g) => [g.categoryId, g._count._all]),
+  );
+  const all = rows.map((c) => ({ ...c, count: c.skipped ? c.providerChannels : c._count.channels, hiddenChannels: c.skipped ? 0 : (oneByOne.get(c.id) ?? 0) }));
   const groups = summarizeGroups(all);
   const visible = all.filter((c) => !c.hidden);
-  // Channels hidden one by one (Guide tab) are in a visible category, but players don't see them.
-  const hiddenOneByOne = await db.channel.count({ where: { sourceId: id, hidden: true, category: { is: { hidden: false } } } });
   const storedVisible = visible.reduce((n, c) => n + c.count, 0);
-  const visibleChannels = storedVisible - hiddenOneByOne;
+  const visibleChannels = storedVisible - visible.reduce((n, c) => n + c.hiddenChannels, 0);
   const hiddenStored = all.filter((c) => c.hidden && !c.skipped);
   const hiddenStoredChannels = hiddenStored.reduce((n, c) => n + c.count, 0);
   const skipped = all.filter((c) => c.skipped);

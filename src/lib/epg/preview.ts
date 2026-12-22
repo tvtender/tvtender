@@ -6,6 +6,7 @@ import { mkdtemp, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { db } from "../db";
+import { withCategory } from "../with-category";
 import { loadGuideSettings } from "../guide-settings";
 import { visibleChannelWhere } from "../player";
 import { GuideIndex, matchChannels, type FeedChannel, type MatchResult } from "./match";
@@ -130,10 +131,10 @@ async function run(p: FeedPreview) {
       // Where the feed would go: a playlist's own feed after its other own feeds; a shared one last.
       const withFeed = p.sourceId ? [...own, ...previewChannels, ...shared] : [...base, ...previewChannels];
 
-      const channels = await db.channel.findMany({
+      const channels = await withCategory(s.id, db.channel.findMany({
         where: { sourceId: s.id },
-        select: { id: true, name: true, epgChannelId: true, epgOverride: true, category: { select: { name: true } } },
-      });
+        select: { id: true, name: true, epgChannelId: true, epgOverride: true, categoryId: true },
+      }));
       const forMatch = channels.map((c) => ({ ...c, categoryName: c.category?.name ?? null }));
       const byId = (rs: MatchResult[]) => new Map(rs.map((r) => [r.id, r]));
       const before = byId(matchChannels(forMatch, new GuideIndex(base, new Map())));

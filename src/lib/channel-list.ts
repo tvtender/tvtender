@@ -32,6 +32,16 @@ export const OUTPUT_SELECT = {
   category: { select: { extId: true, name: true } },
 } satisfies Prisma.ChannelSelect;
 
+const { category: _joined, ...COLUMNS } = OUTPUT_SELECT;
+/** The same for a whole playlist, read in pages: the category is added afterwards (see with-category.ts). */
+export const LIST_SELECT = { ...COLUMNS, categoryId: true, sortOrder: true } satisfies Prisma.ChannelSelect;
+
+/** The page of a playlist's channels (by sortOrder, then id) that follows `last`. */
+export function after(where: Prisma.ChannelWhereInput, last: { id: string; sortOrder: number } | undefined): Prisma.ChannelWhereInput {
+  if (!last) return where;
+  return { AND: [where, { sortOrder: { gte: last.sortOrder } }, { OR: [{ sortOrder: { gt: last.sortOrder } }, { id: { gt: last.id } }] }] };
+}
+
 export type OutputChannel = Prisma.ChannelGetPayload<{ select: typeof OUTPUT_SELECT }>;
 export type ListedChannel = { number: number; group: string; groupId: string; channel: OutputChannel };
 

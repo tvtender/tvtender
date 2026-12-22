@@ -11,13 +11,15 @@
 // for channels that have none yet, read from the kept files. Channels hidden since keep theirs until
 // the next full refresh, which also comes after 12 h, when nothing is kept (a new container), and after
 // changes that move programme times or the window (guide days, a feed's time shift).
+import { Prisma } from "@prisma/client";
 import { existsSync } from "node:fs";
 import { mkdir, readdir, readFile, rename, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { db } from "../db";
+import { db, refreshStats } from "../db";
 import { refreshLogos } from "../logos";
 import { visibleChannelWhere } from "../player";
+import { withCategory } from "../with-category";
 import { downloadProviderXmltv, type SourceWithUrls } from "../xtream";
 import { channelCountry, GuideIndex, matchChannels, type FeedChannel } from "./match";
 import { guideDays, loadGuideSettings, namedGuidesForAll } from "../guide-settings";
@@ -148,10 +150,10 @@ export async function rematchSource(sourceId: string) {
   const feeds = await feedsForSource(sourceId);
   await loadGuideSettings(); // ignore words, guide days, logo library (Admin → Settings)
   const index = new GuideIndex(await loadFeedChannels(feeds), new Map());
-  const channels = await db.channel.findMany({
+  const channels = await withCategory(sourceId, db.channel.findMany({
     where: { sourceId },
-    select: { id: true, name: true, epgChannelId: true, epgOverride: true, category: { select: { name: true } } },
-  });
+    select: { id: true, name: true, epgChannelId: true, epgOverride: true, categoryId: true },
+  }));
   const forMatch = channels.map((c) => ({ ...c, categoryName: c.category?.name ?? null }));
   const results = matchChannels(forMatch, index);
   // Event / PPV channels without a guide get one built from their name (see events.ts).
@@ -197,12 +199,38 @@ export async function rematchSource(sourceId: string) {
   return { wanted, visible: real.length, matched, byHow, feedChannels: index.size, fromProvider, fromPublic: matched - fromProvider, built };
 }
 
-/** Replaces a feed's programmes with this download's, except for `keep` (channels it left out, see droppedInUse). */
+const PROGRAM = Prisma.raw('"Program"');
+const INCOMING = Prisma.raw('"incoming_programs"');
+/** The same programme in both tables, down to its description and marks. */
+const SAME_PROGRAMME = Prisma.sql`i."epgChannelId" = p."epgChannelId" AND i.start = p.start AND i.stop = p.stop AND i.title = p.title
+  AND i.flags = p.flags AND i.description IS NOT DISTINCT FROM p.description
+  AND i."subTitle" IS NOT DISTINCT FROM p."subTitle" AND i.category IS NOT DISTINCT FROM p.category`;
+
+/**
+ * Makes a feed's stored programmes match this download, except for `keep` (channels it left out, see droppedInUse).
+ * Most programmes are the same as at the last refresh, so the download goes into a temporary table first and only the
+ * differences are written. Rewriting all of them (a few hundred thousand rows, twice a day) grew the table to several
+ * times its size and pushed everything else out of a small server's memory.
+ */
 async function storeProgrammes(feedId: string, path: string, wanted: Set<string>, keep: string[], shiftMinutes: number) {
   return db.$transaction(
     async (tx) => {
-      await tx.$executeRaw`DELETE FROM "Program" WHERE "epgSourceId" = ${feedId} AND NOT ("epgChannelId" = ANY(${keep}::text[]))`;
-      return insertProgrammes(tx, feedId, path, wanted, shiftMinutes);
+      await tx.$executeRaw`
+        CREATE TEMP TABLE ${INCOMING} ("epgSourceId" text, "epgChannelId" text, start timestamp(3), stop timestamp(3), title text,
+                                       description text, "subTitle" text, category text, flags int) ON COMMIT DROP`;
+      const count = await insertProgrammes(tx, feedId, path, wanted, shiftMinutes, INCOMING);
+      // Joined by hashing, never row by row: right after an install or a clean-up the planner thinks these tables are
+      // tiny, and looking every programme up one at a time takes minutes.
+      await tx.$executeRaw`SET LOCAL enable_nestloop = off`;
+      await tx.$executeRaw`ANALYZE ${INCOMING}`;
+      await tx.$executeRaw`
+        DELETE FROM "Program" p WHERE p."epgSourceId" = ${feedId} AND NOT (p."epgChannelId" = ANY(${keep}::text[]))
+          AND NOT EXISTS (SELECT 1 FROM ${INCOMING} i WHERE ${SAME_PROGRAMME})`;
+      await tx.$executeRaw`DELETE FROM ${INCOMING} i USING "Program" p WHERE p."epgSourceId" = ${feedId} AND ${SAME_PROGRAMME}`;
+      await tx.$executeRaw`
+        INSERT INTO "Program" ("epgSourceId", "epgChannelId", "start", "stop", "title", "description", "subTitle", "category", "flags")
+        SELECT "epgSourceId", "epgChannelId", start, stop, title, description, "subTitle", category, flags FROM ${INCOMING}`;
+      return count;
     },
     { timeout: 20 * 60_000, maxWait: 30_000 },
   );
@@ -211,7 +239,7 @@ async function storeProgrammes(feedId: string, path: string, wanted: Set<string>
 type Tx = Parameters<Parameters<typeof db.$transaction>[0]>[0];
 
 /** Adds the file's programmes for `wanted` channels, within the guide window. Deletes nothing. */
-async function insertProgrammes(tx: Tx, feedId: string, path: string, wanted: Set<string>, shiftMinutes: number) {
+async function insertProgrammes(tx: Tx, feedId: string, path: string, wanted: Set<string>, shiftMinutes: number, table = PROGRAM) {
   if (!wanted.size) return 0;
   const now = Date.now();
   const shift = shiftMinutes * 60_000;
@@ -221,7 +249,7 @@ async function insertProgrammes(tx: Tx, feedId: string, path: string, wanted: Se
   const moved = (d: Date) => new Date(d.getTime() + shift).toISOString();
   return readProgrammes(path, wanted, from, to, async (rows) => {
     await tx.$executeRaw`
-      INSERT INTO "Program" ("epgSourceId", "epgChannelId", "start", "stop", "title", "description", "subTitle", "category", "flags")
+      INSERT INTO ${table} ("epgSourceId", "epgChannelId", "start", "stop", "title", "description", "subTitle", "category", "flags")
       SELECT ${feedId}::text, ch, s::timestamp, e::timestamp, ti, de, su, ca, fl
       FROM unnest(${rows.map((r) => r.channel)}::text[], ${rows.map((r) => moved(r.start))}::text[],
                   ${rows.map((r) => moved(r.stop))}::text[], ${rows.map((r) => r.title)}::text[],
@@ -377,6 +405,7 @@ export async function refreshGuides(): Promise<void> {
       if (id !== name && !current.has(id)) await rm(join(CACHE_DIR, name), { force: true });
     }
     await db.program.deleteMany({ where: { stop: { lt: new Date(Date.now() - PAST_MS) } } });
+    await refreshStats("guide");
     sample();
     const mb = (n: number) => Math.round(n / 1048576);
     console.log(
@@ -463,6 +492,7 @@ async function quickRefresh(sourceIds: string[]): Promise<boolean> {
       await writeFeedCache(feedId, { ...cache, stored: [...stored, ...missing] });
       added += count;
     }
+    if (added) await refreshStats("guide");
     console.log(`[guide] quick update in ${Math.round((Date.now() - startedAt.getTime()) / 1000)}s (${added.toLocaleString()} programs added)`);
   } catch (err) {
     console.error("[guide] quick update failed:", err);

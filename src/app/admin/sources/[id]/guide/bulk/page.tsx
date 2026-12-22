@@ -12,6 +12,7 @@ import { feedsForSource } from "@/lib/epg/refresh";
 import { recentPlays } from "@/lib/epg/watched";
 import { loadGuideSettings } from "@/lib/guide-settings";
 import { visibleChannelWhere } from "@/lib/player";
+import { withCategory } from "@/lib/with-category";
 
 // Match guides now: the best guide candidate for every visible channel without a guide, all on one page.
 // Likely ones are chosen already; nothing changes until Apply. Applied picks count as set by the admin.
@@ -29,15 +30,12 @@ export default async function BulkGuideMatchPage({ params }: { params: Promise<{
   if (!source) notFound();
 
   const [channels, feeds, plays] = await Promise.all([
-    db.channel.findMany({
-      where: {
-        ...visibleChannelWhere(id),
-        epgMatch: null,
-        OR: [{ epgMatchHow: null }, { epgMatchHow: { notIn: ["manual", "event", "separator"] } }],
-      },
+    withCategory(id, db.channel.findMany({
+      // Both conditions have an OR of their own: spread into one object, the second would replace the first.
+      where: { AND: [visibleChannelWhere(id), { epgMatch: null, OR: [{ epgMatchHow: null }, { epgMatchHow: { notIn: ["manual", "event", "separator"] } }] }] },
       orderBy: [{ sortOrder: "asc" }, { id: "asc" }],
-      select: { id: true, name: true, displayName: true, category: { select: { name: true } } },
-    }),
+      select: { id: true, name: true, displayName: true, categoryId: true },
+    })),
     feedsForSource(id),
     recentPlays(id),
   ]);

@@ -6,6 +6,8 @@ import { RenameSourceForm } from "@/components/RenameSourceForm";
 import { requireUser } from "@/lib/auth";
 import { db } from "@/lib/db";
 
+export const metadata = { title: "Players" };
+
 const MESSAGES: Record<string, { text: string; error?: boolean }> = {
   renamed: { text: "Subscription renamed." },
   name: { text: "Enter a name.", error: true },

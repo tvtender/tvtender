@@ -16,7 +16,7 @@ import { possessive } from "@/lib/users";
 
 export const dynamic = "force-dynamic";
 // Says nothing about whose TV it is: messaging apps show this as the link's preview.
-export const metadata: Metadata = { title: "Set up a TV · TV Tender", description: "Steps to connect a TV", robots: { index: false, follow: false } };
+export const metadata: Metadata = { title: "Set up a TV", description: "Steps to connect a TV", robots: { index: false, follow: false } };
 
 function Value({ label, children }: { label: string; children: React.ReactNode }) {
   return (

@@ -15,7 +15,8 @@ export function AutoSubmitSelect({ name, value, options, label }: { name: string
         aria-label={label}
         disabled={pending}
         onChange={(e) => e.currentTarget.form?.requestSubmit()}
-        style={{ margin: 0, width: "auto" }}
+        // A long name in the list would stretch the select, and the row it's in, to fit it.
+        style={{ margin: 0, width: "auto", maxWidth: 240 }}
       >
         {[...new Set(options.map((o) => o.group))].map((g) => {
           const opts = options.filter((o) => o.group === g).map((o) => (
