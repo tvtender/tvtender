@@ -1,3 +1,26 @@
+// "Watch the demo": plays in a window over the page. The video is only fetched when someone opens it; without this
+// script the button simply opens the file. tvtender.app/#demo opens it straight away (linked from the README).
+(function () {
+  var link = document.querySelector("a.demo"), film = document.querySelector("dialog.film");
+  if (!link || !film || !film.showModal) return;
+  var video = film.querySelector("video");
+  function open(e) {
+    if (e) e.preventDefault();
+    if (film.open) return;
+    if (!video.getAttribute("src")) video.src = link.getAttribute("href");
+    film.showModal();
+    var p = video.play();
+    if (p) p.catch(function () {});
+  }
+  link.addEventListener("click", open);
+  film.querySelector("button").addEventListener("click", function () { film.close(); });
+  film.addEventListener("click", function (e) { if (e.target === film) film.close(); });
+  film.addEventListener("close", function () { video.pause(); if (location.hash === "#demo") history.replaceState(null, "", location.pathname); });
+  function fromHash() { if (location.hash === "#demo") open(); }
+  window.addEventListener("hashchange", fromHash);
+  fromHash();
+})();
+
 // Waitlist: posts to the Cloudflare Worker at /api/waitlist (source: site-waitlist/worker.js).
 (function () {
   var form = document.querySelector(".waitlist");

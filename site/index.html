@@ -228,6 +228,14 @@
   @media (max-width: 860px) { .intro { grid-template-columns: 1fr; gap: 30px; padding-top: 34px; padding-bottom: 40px; } .toast { right: 2px; } .shot.admin { display: none; } details.hosted { padding: 16px; } }
   .phones { display: flex; gap: 20px; justify-content: center; }
   .phones img { width: min(46%, 220px); height: auto; border: 6px solid #0b0b0b; border-radius: 22px; }
+  .cta.demo { display: inline-flex; align-items: center; gap: 9px; }
+  .cta.demo small { color: var(--muted); font-weight: 400; font-size: 13px; }
+  dialog.film { width: min(1120px, 94vw, calc((94vh - 60px) * 16 / 9)); padding: 0; border: 1px solid var(--border); border-radius: 14px; background: #0b0b0c; color: var(--text); overflow: hidden; box-shadow: 0 30px 90px rgba(0,0,0,.8); }
+  dialog.film::backdrop { background: rgba(0,0,0,.72); }
+  dialog.film video { display: block; width: 100%; aspect-ratio: 16 / 9; }
+  dialog.film .bar { display: flex; justify-content: space-between; align-items: center; padding: 8px 8px 8px 18px; font-size: 14px; }
+  dialog.film button { min-height: 40px; padding: 8px 12px; background: none; border: 0; border-radius: 8px; color: var(--muted); font: inherit; font-weight: 600; cursor: pointer; }
+  dialog.film button:hover { color: var(--text); background: var(--panel); }
   footer .legal { margin-top: 16px; font-size: 13px; }
   .runs { list-style: none; display: flex; flex-wrap: wrap; justify-content: space-between; gap: 18px 24px; margin: 0; padding: 6px 0 44px; color: var(--muted); }
   .runs li { display: flex; align-items: center; gap: 12px; }
@@ -262,7 +270,7 @@
     <div>
       <h1>Fix Mom’s TV without leaving your couch</h1>
       <p class="lead">Set up your family’s IPTV once. Then change channels and sort out problems from your own computer, wherever they live.</p>
-      <div class="ctas"><a class="cta" href="#install">Install it free</a><a class="cta ghost" href="#how">See how it works</a></div>
+      <div class="ctas"><a class="cta" href="#install">Install it free</a><a class="cta ghost demo" href="/img/demo.mp4"><svg width="14" height="14" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M6 3.5v17a1 1 0 0 0 1.5.86l14-8.5a1 1 0 0 0 0-1.72l-14-8.5A1 1 0 0 0 6 3.5Z"/></svg>Watch the demo <small>1 min</small></a></div>
       <ul class="trust"><li>Free and open source</li><li>Works with TiviMate and IPTV Smarters</li></ul>
     </div>
     <div class="scene">
@@ -496,6 +504,11 @@
   <div class="wrap legal">Raspberry Pi is a trademark of Raspberry Pi Ltd.</div>
 </footer>
 
-<script src="/waitlist.js?v=4" defer></script>
+<dialog class="film" aria-label="TV Tender demo video">
+  <div class="bar"><strong>TV Tender demo</strong><button type="button">Close ✕</button></div>
+  <video controls muted playsinline preload="none"></video>
+</dialog>
+
+<script src="/waitlist.js?v=5" defer></script>
 </body>
 </html>
