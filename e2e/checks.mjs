@@ -552,7 +552,7 @@ export async function runChecks({ base: B, provider: PROV, shotsDir: SHOTS, chan
     await until(async () => (await card("Mom").locator("a", { hasText: /^Alice provider$/ }).count()) === 1, "Alice not in Mom's card");
     await until(async () => /Alice provider[\s\S]*2 players/.test(await innerTextOf(card("Mom"))), "playlist doesn't say 2 players");
     const row = playerRow("Mom", "Living room");
-    await row.locator('button[aria-label^="Login and details"]').click();
+    await row.locator('button[aria-label*="ogin and details"]').click();
     expect(await row.locator(".row-detail").isVisible(), "details didn't open");
     const inputs = row.locator("input[readonly]");
     living = { server: await inputs.nth(0).inputValue(), username: await inputs.nth(1).inputValue(), password: await inputs.nth(2).inputValue() };
@@ -598,7 +598,7 @@ export async function runChecks({ base: B, provider: PROV, shotsDir: SHOTS, chan
       await p.goto(`${B}/admin/users`);
       const r = p.locator("section.card", { has: p.locator("h2", { hasText: /^Mom$/ }) })
         .locator(".player-row", { has: p.locator("strong", { hasText: /^Living room$/ }) });
-      await r.locator('button[aria-label^="Login and details"]').click();
+      await r.locator('button[aria-label*="ogin and details"]').click();
       await r.locator("summary", { hasText: "M3U and EPG links" }).click();
       return { p, r, copy: (name) => r.getByRole("button", { name: `Copy ${name}`, exact: true }) };
     };
@@ -710,12 +710,12 @@ export async function runChecks({ base: B, provider: PROV, shotsDir: SHOTS, chan
   const livingVod = async (on) => {
     await page.goto(`${B}/admin/sources/${alice}/players`);
     const row = page.locator(".player-row", { has: page.locator("strong", { hasText: /^Living room$/ }) });
-    await row.locator('button[aria-label^="Login and details for Living room"]').click();
+    await row.locator('button[aria-label*="ogin and details for Living room"]').click();
     await row.locator(`button:has-text("${on ? "Turn on" : "Turn off"} for this player")`).click();
     await until(async () => {
       await page.goto(`${B}/admin/sources/${alice}/players`);
       const r = page.locator(".player-row", { has: page.locator("strong", { hasText: /^Living room$/ }) });
-      await r.locator('button[aria-label^="Login and details for Living room"]').click();
+      await r.locator('button[aria-label*="ogin and details for Living room"]').click();
       return (await r.innerText()).includes(`on this player: ${on ? "on" : "off"}`);
     }, `player films not ${on ? "on" : "off"}`);
   };
@@ -1098,7 +1098,7 @@ export async function runChecks({ base: B, provider: PROV, shotsDir: SHOTS, chan
         row = (await kitchen().innerText()).replace(/\s+/g, " ");
         return (await kitchen().locator(".badge", { hasText: "Movies & series" }).count()) === 1;
       }, "a new player didn't get movies & series").catch((err) => { throw new Error(`${err.message}: ${row}`); });
-      await kitchen().locator('button[aria-label^="Login and details for Kitchen"]').click();
+      await kitchen().locator('button[aria-label*="ogin and details for Kitchen"]').click();
       // Off for Kitchen: the Players tab and the Overview say a player is missing them, and one button fixes it.
       await kitchen().locator('button:has-text("Turn off for this player")').click();
       await until(async () => {
@@ -1198,7 +1198,7 @@ export async function runChecks({ base: B, provider: PROV, shotsDir: SHOTS, chan
     const openLiving = async () => {
       await page.goto(`${B}/admin/users`);
       const row = playerRow("Mom", "Living room");
-      if (!(await row.locator(".row-detail").isVisible())) await row.locator('button[aria-label^="Login and details"]').click();
+      if (!(await row.locator(".row-detail").isVisible())) await row.locator('button[aria-label*="ogin and details"]').click();
       return row;
     };
     const createCode = async () => {
@@ -1756,10 +1756,18 @@ export async function runChecks({ base: B, provider: PROV, shotsDir: SHOTS, chan
   await step("Home: Mom online, Playlists card, checklist gone", async () => {
     await page.goto(`${B}/admin`);
     const t = await text();
-    expect(t.includes("Living room online"), "Living room not online");
+    expect(t.includes("Living room · online"), "Living room not online");
+    // The four numbers: this TV is on, every playlist works, some channels have a guide.
+    const tile = async (label) => (await page.locator(".stat-tile", { hasText: label }).innerText()).replace(/\s+/g, " ");
+    expect(/TVs online now [1-9]\d* of 2/.test(await tile("TVs online now")), await tile("TVs online now"));
+    expect(/Playlists working 3 of 3/.test(await tile("Playlists working")), await tile("Playlists working"));
+    expect(/Channels with a guide [1-9]\d?%/.test(await tile("Channels with a guide")), await tile("Channels with a guide"));
     expect(!t.includes("Set up your first TV"), "first-setup card still shown");
-    expect(/Playlists.*Local plain.*unassigned/.test(t), "Playlists card missing unassigned Local plain");
+    expect(/Playlists.*Local plain.*Unassigned/.test(t), "Playlists card missing unassigned Local plain");
     await shot("06-home");
+    await page.getByRole("link", { name: "+ Add a person" }).click();
+    await page.waitForURL(/add=1/);
+    await page.locator("#add-person").waitFor({ state: "visible", timeout: 5000 });
     return "ok";
   });
   await step("Pick an unassigned playlist for a player: it becomes the person's", async () => {
@@ -1923,7 +1931,7 @@ export async function runChecks({ base: B, provider: PROV, shotsDir: SHOTS, chan
     await shot("09e-alert-playback");
     await page.goto(`${B}/admin/users`);
     const row = playerRow("Mom", "Living room");
-    if (!(await row.locator(".row-detail").isVisible())) await row.locator('button[aria-label^="Login and details"]').click();
+    if (!(await row.locator(".row-detail").isVisible())) await row.locator('button[aria-label*="ogin and details"]').click();
     expect(/MSNBC · refused by the provider \(still trying\)/.test((await innerTextOf(row)).replace(/\s+/g, " ")), "the problems aren't in the TV's details");
     await shot("05g-playback-problems");
 
@@ -2363,7 +2371,7 @@ export async function runChecks({ base: B, provider: PROV, shotsDir: SHOTS, chan
     await c.locator('form:has(button:has-text("Add player")) select[name="sourceId"]').selectOption({ label: "Carol provider (unassigned)" });
     await Promise.all([page.waitForURL(/ok=tvClaimed/), c.locator('button:has-text("Add player")').click()]);
     const row = playerRow("Mom", "Spare");
-    await row.locator('button[aria-label^="Login and details"]').click();
+    await row.locator('button[aria-label*="ogin and details"]').click();
     const inputs = row.locator("input[readonly]");
     const spare = { username: await inputs.nth(1).inputValue(), password: await inputs.nth(2).inputValue() };
     const spareBefore = await streamsOf(spare);
