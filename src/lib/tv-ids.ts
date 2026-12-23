@@ -217,5 +217,6 @@ export function tvIdsNote(param: string | undefined): string | null {
   if (param === "pending") return "The TV's favorites will carry over as soon as the new playlist's channels finish loading.";
   const [kept, total] = param.split(".").map((x) => Number(x) || 0);
   if (!total) return null;
+  if (kept >= total) return `Favorites on the TV carried over for all ${total.toLocaleString()} channels.`;
   return `Favorites on the TV carried over for ${kept.toLocaleString()} of ${total.toLocaleString()} channels (the rest had no clear match).`;
 }
