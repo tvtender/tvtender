@@ -2,6 +2,10 @@
 
 What changed in each release. Updating: run the installer again (see the README).
 
+## Unreleased
+
+- **Fixed:** an alert about a TV that can't play could come up to 15 minutes late, when the report arrived while alerts were already being checked.
+
 ## 0.9.15 (2026-12-22)
 
 - **Lighter on the server.** A guide refresh and a channel sync now write only what changed instead of everything: the database stays about a third of the size, small servers have more memory free, and refreshes finish sooner. TVs get their channel list about a third faster, and the Guide and Logos pages open in about half the time. The first start after this update tidies up the database once, which takes a few seconds (#67).
