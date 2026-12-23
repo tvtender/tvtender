@@ -25,7 +25,7 @@ export default async function SetupPage({ searchParams }: { searchParams: Promis
 
   return (
     <main className="center-page">
-      <div className="center-brand"><Brand height={30} /></div>
+      <div className="center-brand"><Brand height={38} /></div>
       <div className="card setup-card">
         <h1>Welcome to TV Tender</h1>
         <p className="muted" style={{ marginTop: 0 }}>

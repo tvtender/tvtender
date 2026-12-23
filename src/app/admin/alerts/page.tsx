@@ -10,6 +10,7 @@ import { SubmitButton } from "@/components/SubmitButton";
 
 export const metadata = { title: "Alerts" };
 
+const SHOWN = 10; // fixed alerts listed right away
 const NOTICES: Record<string, string> = { checked: "Checked just now." };
 
 export default async function AlertsPage({ searchParams }: { searchParams: Promise<{ ok?: string }> }) {
@@ -20,35 +21,41 @@ export default async function AlertsPage({ searchParams }: { searchParams: Promi
   return (
     <>
       <div className="page-head">
-        <h1>Alerts</h1>
-        <span className="meta">Checked every 15 minutes · alerts clear by themselves once the problem is gone</span>
+        <div className="page-title">
+          <h1>Alerts</h1>
+          <p>Checked every 15 minutes. Alerts clear by themselves once the problem is gone.</p>
+        </div>
         <span className="spacer" />
+        <Link href="/admin/settings#alerts" className="button-link secondary">Alert settings</Link>
         <form action={checkAlertsNow}>
-          <SubmitButton className="secondary" pendingText="Checking…">
+          <SubmitButton pendingText="Checking…">
             <RefreshCw size={14} aria-hidden="true" /> Check now
           </SubmitButton>
         </form>
       </div>
       {ok && NOTICES[ok] && <MessageBar tone="success">{NOTICES[ok]}</MessageBar>}
 
-      <div className="card">
-        <div className="section-head list-row" style={{ paddingTop: 0 }}>
-          <h3>Open <span className="count">{open.length}</span></h3>
+      <section className="card list-card">
+        <div className="list-card-head">
+          <h2>Open</h2>
+          <span className={`pill${open.length ? " warning" : ""}`}>{open.length}</span>
         </div>
-        {open.length ? <AlertList alerts={open} /> : <Status tone="success" label="Nothing needs attention." />}
-        <details style={{ marginTop: 12 }}>
-          <summary className="sync-summary">
-            Resolved in the last 7 days <span className="count-pill">{resolved.length}</span>
-          </summary>
-          <div style={{ marginTop: 8 }}>
-            {resolved.length ? <AlertList alerts={resolved} /> : <p className="empty">None.</p>}
-          </div>
-        </details>
-      </div>
+        {open.length ? <AlertList alerts={open} buttons /> : <p className="empty"><Status tone="success" label="Nothing needs attention" /></p>}
+      </section>
 
-      <p className="hint">
-        Which alerts are raised, and when, is set under <Link href="/admin/settings#alerts">Settings → Alerts</Link>.
-      </p>
+      <section className="card list-card">
+        <div className="list-card-head">
+          <h2>Fixed in the last 7 days</h2>
+          <span className="pill">{resolved.length}</span>
+        </div>
+        {resolved.length ? <AlertList alerts={resolved.slice(0, SHOWN)} /> : <p className="empty">None</p>}
+        {resolved.length > SHOWN && (
+          <details className="more-rows">
+            <summary>{resolved.length - SHOWN} more</summary>
+            <AlertList alerts={resolved.slice(SHOWN)} />
+          </details>
+        )}
+      </section>
     </>
   );
 }

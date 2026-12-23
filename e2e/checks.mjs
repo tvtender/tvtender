@@ -1526,7 +1526,7 @@ export async function runChecks({ base: B, provider: PROV, shotsDir: SHOTS, chan
     const setNamed = async (on) => {
       await page.goto(`${B}/admin/settings#guide`);
       await page.locator('input[name="namedGuides"]').setChecked(on);
-      await page.locator('button:has-text("Save guide settings")').click();
+      await page.locator("#guide").getByRole("button", { name: "Save" }).click();
       await page.waitForURL(/ok=guide/);
       const before = done();
       await page.goto(`${B}/admin/guides`);
@@ -1676,7 +1676,7 @@ export async function runChecks({ base: B, provider: PROV, shotsDir: SHOTS, chan
     await setRule(false);
     await admin.request.get(`${PROV}/__active?n=0`);
     await page.goto(`${B}/admin/alerts`);
-    expect(!/All streams were in use/.test(await page.locator("main").innerText().then((t) => t.split(/Resolved|Cleared/i)[0])), "alert still open after turning the rule off");
+    expect(!/All streams were in use/.test(await page.locator("main").innerText().then((t) => t.split("Fixed in the last 7 days")[0])), "alert still open after turning the rule off");
     // The TV's last channel was NHL Network before this step (People's activity check expects it).
     const nhl = (await (await admin.request.get(`${B}/player_api.php?${q}&action=get_live_streams`)).json()).find((s) => s.name === "NHL Network");
     await play(nhl.stream_id);
@@ -1962,7 +1962,7 @@ export async function runChecks({ base: B, provider: PROV, shotsDir: SHOTS, chan
     await save({ details: true }, /ok=ntfy(#|$)/);
     await ntfy("?fail=1");
     for (const id of [100, 101, 102]) await report(id, "trouble", "&reason=no_answer");
-    await until(async () => { await page.goto(`${B}/admin/settings`); return /The ntfy server refused the message/.test(await text()); }, "a refused message isn't shown", 15_000);
+    await until(async () => { await page.goto(`${B}/admin/settings#phone`); await page.reload(); return /The ntfy server refused the message/.test(await text()); }, "a refused message isn't shown", 15_000);
     await ntfy("?fail=0");
     await page.goto(`${B}/admin/alerts`);
     await Promise.all([page.waitForURL(/ok=checked/), page.click('button:has-text("Check now")')]);
@@ -1998,14 +1998,15 @@ export async function runChecks({ base: B, provider: PROV, shotsDir: SHOTS, chan
     await page.goto(`${B}/admin/guides`);
     const rows = await page.locator('a:has-text("Review matches")').count();
     expect(rows > 0, "no playlist rows on the EPG page");
-    // Each row: total and Review matches on one line, where the guides come from on the line below.
-    const row = page.locator(".card .list-row", { has: page.locator(".match-detail") }).first();
+    // Each row: the name with where the guides come from under it, a bar, and Review matches.
+    const row = page.locator(".match-row", { has: page.locator(".match-detail") }).first();
     const [nameBox, linkBox, detailBox] = await Promise.all([".row-name", 'a:has-text("Review matches")', ".match-detail"].map((s) => row.locator(s).boundingBox()));
-    expect(Math.abs(nameBox.y - linkBox.y) < 8 && detailBox.y > nameBox.y + 10, `row layout: name ${nameBox.y}, link ${linkBox.y}, detail ${detailBox.y}`);
-    expect(/from the provider.s guide/.test(await row.locator(".match-detail").innerText()), "no breakdown under the total");
+    expect((phone || (linkBox.x > nameBox.x + nameBox.width && linkBox.y < detailBox.y + detailBox.height)) && detailBox.y > nameBox.y + 10, `row layout: name ${nameBox.y}, link ${linkBox.y}, detail ${detailBox.y}`);
+    expect(/from the provider.s guide/.test(await row.locator(".match-detail").innerText()), "no breakdown under the name");
+    expect(/[\d,]+ of [\d,]+ channels\s+\d+%/.test(await innerTextOf(row.locator(".match-bar"))), "no coverage bar");
     // Coverage: where the guides come from, per playlist and for all of them.
     const main = await page.locator("main").innerText();
-    expect(/All playlists: [\d,]+ of [\d,]+ visible channels have a guide \(\d+%\): [\d,]+ from the provider.s guide, [\d,]+ from other feeds/.test(main), `no coverage total: ${main.replace(/\s+/g, " ").slice(0, 400)}`);
+    expect(/Channels with a guide\s+\d+%\s+[\d,]+ of [\d,]+ visible channels\s+From providers\s+[\d,]+\s[\s\S]*From other feeds\s+[\d,]+\s[\s\S]*Name or event shown\s+[\d,]+/.test(main), `no coverage total: ${main.replace(/\s+/g, " ").slice(0, 400)}`);
     await page.goto(`${B}/admin/sources/${alice}#guide`);
     expect(/[1-9]\d* of \d+ visible channels have a guide \(\d+%\)\s*[1-9]\d* from the provider.s guide, \d+ from other feeds \(\d+%\) · 1 more shows its name or event/.test(await page.locator("#guide").innerText()), `playlist coverage line: ${(await page.locator("#guide").innerText()).split("\n")[0]}`);
     await page.goto(`${B}/admin/guides`);
@@ -2108,9 +2109,15 @@ export async function runChecks({ base: B, provider: PROV, shotsDir: SHOTS, chan
     expect((await days.inputValue()) === "3" && (await lib.isChecked()), "defaults");
     await days.fill("5");
     await lib.uncheck();
+    const words = page.locator(".ignore-words");
+    const openWords = async () => { if (!(await words.locator("textarea").isVisible())) await words.locator("summary").click(); };
+    const save = () => page.locator("#guide").getByRole("button", { name: "Save" }).click();
+    await openWords();
     await page.getByLabel("Ignore words, one per line").fill("BACKUP\nNews\n★\nbackup");
-    await Promise.all([page.waitForURL(/ok=guide/), page.getByRole("button", { name: "Save guide settings" }).click()]);
-    const table = await page.locator(".ignore-card table").innerText();
+    await Promise.all([page.waitForURL(/ok=guide/), save()]);
+    expect(/BACKUP · 0 channels/.test(await innerTextOf(words.locator("summary"))), "no count beside Ignore words");
+    await openWords();
+    const table = await words.locator("table").innerText();
     // On phones each count says " channels" (the table has no header row there).
     expect(/BACKUP\s+0( channels)?\s+not in any channel name/.test(table), `BACKUP row: ${table}`);
     expect(/News\s+\d+( channels?)?\s+Fox News\s+matched as “fox”/.test(table), `News row: ${table}`);
@@ -2120,10 +2127,32 @@ export async function runChecks({ base: B, provider: PROV, shotsDir: SHOTS, chan
     await page.getByLabel("Ignore words, one per line").fill("");
     await days.fill("3");
     await lib.check();
-    await page.getByRole("button", { name: "Save guide settings" }).click();
-    await until(async () => (await page.locator(".ignore-card table").count()) === 0, "list not cleared");
+    await save();
+    await until(async () => (await words.locator("table").count()) === 0, "list not cleared");
     expect((await days.inputValue()) === "3" && (await lib.isChecked()), "not restored");
     return "5 days + library off saved; 3 words (duplicate dropped), counts and preview shown; restored";
+  });
+  await step("Settings shows one section at a time: from a link, the list, Back, and a save", async () => {
+    const shown = () => page.locator(".settings-body > section").evaluateAll((l) => l.filter((s) => s.offsetParent).map((s) => s.id).join(","));
+    const isShown = (id) => until(async () => (await shown()) === id && (await page.locator(".side-tabs a.active").getAttribute("href")) === `#${id}`, `${id} isn't the only section shown`, 10_000);
+    await page.goto(`${B}/admin/settings`);
+    await isShown("guide");
+    await page.goto(`${B}/admin/alerts`);
+    await page.getByRole("link", { name: "Alert settings" }).click();
+    await page.waitForURL(/settings#alerts/);
+    await isShown("alerts");
+    // What was typed in one section is still there after a look at another.
+    await page.fill('input[name="idleDays"]', "9");
+    await page.locator(".side-tabs a", { hasText: "About" }).click();
+    await isShown("about");
+    await page.goBack();
+    await isShown("alerts");
+    expect((await page.inputValue('input[name="idleDays"]')) === "9", "typed value lost");
+    await page.fill('input[name="idleDays"]', "5");
+    await Promise.all([page.waitForURL(/ok=alerts/), page.locator("form.rules").getByRole("button", { name: "Save" }).click()]);
+    await isShown("alerts");
+    await shot("10-settings-alerts");
+    return "guide first; alerts from its link; about and back; alerts again after saving";
   });
   await step("Settings → About shows the version (a test build is a development build)", async () => {
     await page.goto(`${B}/admin/settings#about`);
@@ -2171,9 +2200,10 @@ export async function runChecks({ base: B, provider: PROV, shotsDir: SHOTS, chan
       expect((await page.locator('input[aria-label="Update command"]').count()) === 0, "the Docker update command is shown on Windows");
       await page.locator("#updates").scrollIntoViewIfNeeded();
       await shot("10e-settings-updates-windows");
-      const network = await page.locator("#network + .card").innerText();
+      await page.locator(".side-tabs a", { hasText: "Network" }).click();
+      const network = await page.locator("#network").innerText();
       expect(network.includes("TVs use http://192.168.1.50:3100") && network.includes("Tailscale"), `network card: ${network}`);
-      expect((await page.locator("#network + .card a", { hasText: "Change" }).count()) === 0, "the Docker network helper is offered on Windows");
+      expect((await page.locator("#network a", { hasText: "Change" }).count()) === 0, "the Docker network helper is offered on Windows");
       await page.locator("#network").scrollIntoViewIfNeeded();
       await shot("10f-settings-network-windows");
     } finally {
@@ -2279,6 +2309,14 @@ export async function runChecks({ base: B, provider: PROV, shotsDir: SHOTS, chan
     await page.locator("summary", { hasText: "Remove someone" }).click();
     expect((await text()).includes("Delete person"), "help text missing");
     await shot("07-help");
+    const tasks = page.locator("details.task:visible");
+    const all = await tasks.count();
+    await page.getByLabel("Search the tasks").fill("logo wrong");
+    expect((await tasks.count()) === 1 && /no logo or the wrong one/.test(await tasks.innerText()), `search found ${await tasks.count()} of ${all}`);
+    await page.getByLabel("Search the tasks").fill("zzz");
+    expect((await tasks.count()) === 0 && (await text()).includes("Nothing here matches"), "no message for an empty search");
+    await page.getByLabel("Search the tasks").fill("");
+    expect((await tasks.count()) === all, "tasks not back after clearing the search");
     return "ok";
   });
 

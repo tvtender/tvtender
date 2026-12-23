@@ -1,74 +1,71 @@
-import { ALERT_LOOK } from "@/components/AlertList";
+import Link from "next/link";
 import { SubmitButton } from "@/components/SubmitButton";
 import { ALERT_LIMITS, alertSettings } from "@/lib/alerts";
 import { saveAlertSettings } from "@/app/admin/alerts/actions";
 
-function Rule({ name, on, children }: { name: string; on: boolean; children: React.ReactNode }) {
-  return (
-    <label className="list-row rule">
-      <input type="checkbox" className="switch" role="switch" name={name} defaultChecked={on} />
-      <span className="rule-text">{children}</span>
-    </label>
-  );
-}
+type Limit = keyof typeof ALERT_LIMITS;
 
-function KindIcon({ kind }: { kind: keyof typeof ALERT_LOOK }) {
-  const { tone, icon: Icon } = ALERT_LOOK[kind];
-  return <Icon className={`tone-${tone}`} size={16} aria-hidden="true" />;
-}
-
-const UNITS: Record<keyof typeof ALERT_LIMITS, string> = {
-  sourceGraceHours: "Hours a provider may be down",
-  guideFailures: "Failed guide refreshes in a row",
-  expiryDays: "Days before a subscription expires",
-  idleDays: "Days a player hasn't connected",
-  backupDays: "Days without a working backup",
+const UNITS: Record<Limit, [label: string, unit: string]> = {
+  sourceGraceHours: ["Hours a provider may be down", "hours"],
+  guideFailures: ["Failed guide refreshes in a row", "times"],
+  expiryDays: ["Days before a subscription expires", "days"],
+  idleDays: ["Days a player hasn't connected", "days"],
+  backupDays: ["Days without a working backup", "days"],
 };
 
-function Num({ name, value }: { name: keyof typeof ALERT_LIMITS; value: number }) {
-  const [min, max] = ALERT_LIMITS[name];
+/** One alert: what it's about, its limit if it has one, and a switch. */
+function Rule({ name, on, title, limit, value, children }: { name: string; on: boolean; title: string; limit?: Limit; value?: number; children?: React.ReactNode }) {
   return (
-    <input name={name} type="number" min={min} max={max} defaultValue={value} required aria-label={UNITS[name]} className="sm" style={{ width: 56, margin: 0 }} />
+    <div className="setting-row">
+      <label htmlFor={`rule-${name}`}>
+        {title}
+        {children && <span className="sub">{children}</span>}
+      </label>
+      {limit && (
+        <span className="num-unit">
+          <input name={limit} type="number" min={ALERT_LIMITS[limit][0]} max={ALERT_LIMITS[limit][1]} defaultValue={value} required aria-label={UNITS[limit][0]} />
+          {UNITS[limit][1]}
+        </span>
+      )}
+      <input id={`rule-${name}`} type="checkbox" className="switch" role="switch" name={name} defaultChecked={on} />
+    </div>
   );
 }
 
 /** The alert rules form (Admin → Settings → Alerts). */
 export function AlertRules({ cfg }: { cfg: Awaited<ReturnType<typeof alertSettings>> }) {
   return (
-    <form action={saveAlertSettings} className="card rules">
-      <Rule name="sourceErrors" on={cfg.sourceErrors}>
-        <KindIcon kind="SOURCE_ERROR" /> A provider stops working for <Num name="sourceGraceHours" value={cfg.sourceGraceHours} /> hours
+    <form action={saveAlertSettings} className="card list-card rules">
+      <div className="list-card-head">
+        <div>
+          <h2>Alert me when</h2>
+          <p className="meta">Checked every 15 minutes. Open alerts are on <Link href="/admin/alerts">Alerts</Link>.</p>
+        </div>
+      </div>
+      <Rule name="sourceErrors" on={cfg.sourceErrors} title="A provider stops working for" limit="sourceGraceHours" value={cfg.sourceGraceHours} />
+      <Rule name="guideFailing" on={cfg.guideFailing} title="The guide refresh fails in a row" limit="guideFailures" value={cfg.guideFailures}>
+        Also when a feed runs out of guide data, or far fewer channels get a guide
       </Rule>
-      <Rule name="guideFailing" on={cfg.guideFailing}>
-        <KindIcon kind="GUIDE_FAILING" /> The guide refresh fails <Num name="guideFailures" value={cfg.guideFailures} /> times in a row, a feed runs out of guide data, or far fewer channels get a guide
+      <Rule name="expiring" on={cfg.expiring} title="A subscription expires within" limit="expiryDays" value={cfg.expiryDays}>
+        Also sets when playlists show amber
       </Rule>
-      <Rule name="expiring" on={cfg.expiring}>
-        <KindIcon kind="EXPIRING" /> A subscription expires within <Num name="expiryDays" value={cfg.expiryDays} /> days
+      <Rule name="mirrorDown" on={cfg.mirrorDown} title="A backup server address stops working">
+        While another one still works
       </Rule>
-      <Rule name="mirrorDown" on={cfg.mirrorDown}>
-        <KindIcon kind="MIRROR_DOWN" /> A backup server address stops working while another still works
+      <Rule name="idleDevices" on={cfg.idleDevices} title="A player hasn’t connected for" limit="idleDays" value={cfg.idleDays}>
+        For a spare player, turn it off in the player’s ⋯ menu on People
       </Rule>
-      <Rule name="idleDevices" on={cfg.idleDevices}>
-        <KindIcon kind="IDLE_DEVICE" /> A player hasn&apos;t connected for <Num name="idleDays" value={cfg.idleDays} /> days
+      <Rule name="playback" on={cfg.playback} title="A TV can’t play">
+        3 channels fail within 20 minutes, one fails for 10, or a channel fails on several TVs. Only TV Tender Player reports this.
       </Rule>
-      <Rule name="playback" on={cfg.playback}>
-        <KindIcon kind="TV_PLAYBACK" /> A TV can&apos;t play (3 channels fail within 20 minutes, or one for 10), or a channel fails on
-        several TVs. Only TV Tender Player reports this.
+      <Rule name="backupOld" on={cfg.backupOld} title="There’s been no working backup for" limit="backupDays" value={cfg.backupDays}>
+        Turn it off if you back up another way
       </Rule>
-      <Rule name="backupOld" on={cfg.backupOld}>
-        <KindIcon kind="BACKUP_OLD" /> There&apos;s been no working backup for <Num name="backupDays" value={cfg.backupDays} /> days
-        (switch it off if you back up another way)
+      <Rule name="streamsFull" on={cfg.streamsFull} title="A player starts a channel while all of the subscription’s streams are in use">
+        The provider is asked after each start; streams in use then show on People
       </Rule>
-      <Rule name="streamsFull" on={cfg.streamsFull}>
-        <KindIcon kind="STREAMS_FULL" /> A player starts a channel while all of the subscription&apos;s streams are in use (the
-        provider is asked after each start; streams in use then show on People)
-      </Rule>
-      <div className="list-row">
-        <span className="hint" style={{ margin: 0 }}>
-          Switch spare players off one by one on the People page. The expiry days also set when playlists show amber.
-          Get alerts on your phone under Phone notifications, below.
-        </span>
-        <span className="spacer" />
+      <div className="setting-row">
+        <span className="muted">Want them on your phone? Turn on <a href="#phone">phone notifications</a>.</span>
         <SubmitButton pendingText="Saving…">Save</SubmitButton>
       </div>
     </form>

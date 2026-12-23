@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { CircleAlert, CircleCheck, TriangleAlert } from "lucide-react";
+import { ArrowLeft, CircleAlert, CircleCheck, TriangleAlert } from "lucide-react";
 import { MessageBar } from "@/components/MessageBar";
 import { NetworkSwitch } from "@/components/NetworkSwitch";
 import { SubmitButton } from "@/components/SubmitButton";
@@ -65,10 +65,15 @@ export default async function NetworkPage({ searchParams }: { searchParams: Prom
   const status = await readStatus();
 
   const head = (
-    <div className="page-head">
-      <h1>Network</h1>
-      <Link href="/admin/settings" className="muted">← Settings</Link>
-    </div>
+    <>
+      <Link href="/admin/settings#network" className="back-link"><ArrowLeft size={14} aria-hidden="true" /> Settings</Link>
+      <div className="page-head">
+        <div className="page-title">
+          <h1>Network</h1>
+          <p>How TVs and you reach this server</p>
+        </div>
+      </div>
+    </>
   );
 
   if (!status) {
@@ -111,11 +116,11 @@ export default async function NetworkPage({ searchParams }: { searchParams: Prom
       {head}
       {q.error && ERRORS[q.error] && <MessageBar tone="error">{ERRORS[q.error]}</MessageBar>}
 
-      <h2>Now</h2>
       <CurrentSetup status={status} />
 
-      <h2 id="change">Change</h2>
-      <form method="get" action="/admin/settings/network#check" className="card network-form">
+      <form method="get" action="/admin/settings/network#check" className="card list-card" id="change">
+        <div className="list-card-head"><h2>Change</h2></div>
+        <div className="card-body network-form">
         <input type="hidden" name="check" value="1" />
         <input type="hidden" name="kind" value={kind} />
         <fieldset className="radio-cards">
@@ -152,6 +157,7 @@ export default async function NetworkPage({ searchParams }: { searchParams: Prom
         <div className="row-form" style={{ justifyContent: "flex-end" }}>
           <button type="submit" className="secondary">Check this setup</button>
         </div>
+        </div>
       </form>
 
       {checking && <CheckAndSwitch status={status} setup={chosen} domain={domainIn} port={portIn} />}
@@ -163,17 +169,19 @@ async function CurrentSetup({ status }: { status: NetStatus }) {
   const s = status.setup;
   if (!s) {
     return (
-      <div className="card">
-        <p style={{ margin: 0 }}>Set up by hand (no setup recorded in .env). Choose one below to let TV Tender manage it.</p>
+      <div className="card list-card">
+        <div className="list-card-head"><h2>Now</h2></div>
+        <p className="empty">Set up by hand (no setup recorded in .env). Choose one below to let TV Tender manage it.</p>
       </div>
     );
   }
   const https = s.endsWith("/https") && status.domain;
   const cert = https ? await checkCertificate(status.domain) : null;
   return (
-    <div className="card">
-      <p style={{ margin: "0 0 8px" }}><strong>{setupLabel(s)}</strong></p>
+    <div className="card list-card">
+      <div className="list-card-head"><h2>Now</h2></div>
       <div className="table-wrap">
+        <div className="setting-row">{setupLabel(s)}</div>
         <table className="dense about-table">
           <tbody>
             {tvAddresses({ setup: s, domain: status.domain, port: status.port, lan: status.lan, tailscale: status.tailscale }).map((a) => (
@@ -240,8 +248,9 @@ async function CheckAndSwitch({ status, setup, domain, port }: { status: NetStat
 
   return (
     <>
-      <h2 id="check">{setupLabel(setup)}</h2>
-      <div className="card">
+      <section className="card list-card" id="check">
+        <div className="list-card-head"><h2>{setupLabel(setup)}</h2></div>
+        <div className="card-body">
         {same ? (
           <MessageBar tone="info" dismissible={false}>That&apos;s the current setup.</MessageBar>
         ) : (
@@ -283,7 +292,8 @@ async function CheckAndSwitch({ status, setup, domain, port }: { status: NetStat
             </form>
           </>
         )}
-      </div>
+        </div>
+      </section>
     </>
   );
 }
