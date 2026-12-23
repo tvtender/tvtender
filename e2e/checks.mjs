@@ -241,10 +241,12 @@ export async function runChecks({ base: B, provider: PROV, shotsDir: SHOTS, chan
     await Promise.all([page.waitForURL(/\/admin\/sources\/[a-z0-9]+\?/), form.locator('button[type="submit"]').click()]);
     return page.url().match(/sources\/([a-z0-9]+)/)[1];
   }
+  // "Visible channels: 7 of 9": the second number is how many are stored.
+  const storedChannels = async () => (await innerTextOf(page.locator(".stat-tile", { hasText: "Visible channels" }).locator(".of"))).replace(/[^0-9]/g, "");
   async function waitForChannels(id, n) {
     for (let i = 0; i < 40; i++) {
       await page.goto(`${B}/admin/sources/${id}`);
-      const v = (await page.locator(".stat .value").first().innerText()).replace(/,/g, "");
+      const v = await storedChannels();
       if (Number(v) >= n) return Number(v);
       await page.waitForTimeout(1000);
     }
@@ -284,7 +286,12 @@ export async function runChecks({ base: B, provider: PROV, shotsDir: SHOTS, chan
     await page.goto(`${B}/admin/sources`);
     const t = await text();
     expect(["Alice provider", "Bob provider", "Local plain"].every((n) => t.includes(n)), "missing a playlist");
-    expect(t.includes("3 unassigned right now"), "pool count wrong");
+    expect(t.includes("3 playlists · 3 unassigned"), "pool count wrong");
+    await page.locator('input[name="q"]').fill("bob");
+    await Promise.all([page.waitForURL(/q=bob/), page.getByRole("button", { name: "Search", exact: true }).click()]);
+    const found = await page.locator("table.rows tbody").innerText();
+    expect(found.includes("Bob provider") && !found.includes("Alice provider"), `Find a playlist: ${found}`);
+    await page.goto(`${B}/admin/sources`);
     await shot("13-playlists");
     return "ok";
   });
@@ -312,7 +319,7 @@ export async function runChecks({ base: B, provider: PROV, shotsDir: SHOTS, chan
       // Same page, another filter: the bar has to show here too.
       await page.locator('a.fine-tune[href$="group=UK"]').click();
       await page.locator(".nav-progress").waitFor({ state: "visible", timeout: 1000 });
-      await page.getByRole("heading", { name: "Fine-tune", exact: true }).waitFor();
+      await page.getByRole("heading", { name: "UK categories", exact: true }).waitFor();
       await page.locator(".nav-progress").waitFor({ state: "detached", timeout: 5000 });
       const row = page.locator("tr", { hasText: "UK| ENTERTAINMENT" });
       const press = async (button, status, next) => {
@@ -342,6 +349,9 @@ export async function runChecks({ base: B, provider: PROV, shotsDir: SHOTS, chan
     await page.locator("tr", { hasText: "UK| ENTERTAINMENT" }).locator('button:has-text("Hide")').click();
     await until(async () => (await page.locator("button", { hasText: "Don't import hidden categories" }).count()) === 1, "clean-up not offered");
     expect(/of which 2 are in hidden categories/.test(await text()), "hidden count missing");
+    // The group tiles above follow, so Apply isn't offering to show the category again.
+    expect(!(await page.locator(".group-chip", { hasText: "UK" }).locator("input").isChecked()), "UK still ticked after hiding its only category");
+    expect(await page.getByRole("button", { name: "Apply", exact: true }).isDisabled(), "Apply offered with nothing changed");
     await shot("03b-categories-hidden");
     let asked = "";
     page.once("dialog", (d) => ((asked = d.message()), d.accept()));
@@ -354,7 +364,7 @@ export async function runChecks({ base: B, provider: PROV, shotsDir: SHOTS, chan
     await shot("03c-categories-not-imported");
     expect(/1 category isn't imported \(2 channels\)/.test(await text()), "not-imported summary missing");
     await page.goto(`${B}/admin/sources/${carol}`);
-    expect((await page.locator(".stat .value").first().innerText()) === "8", "UK channels still stored");
+    expect((await storedChannels()) === "8", "UK channels still stored");
 
     // A sync skips them and says so.
     await page.click('button:has-text("Sync channels now")');
@@ -364,7 +374,7 @@ export async function runChecks({ base: B, provider: PROV, shotsDir: SHOTS, chan
     }, "sync didn't skip", 30_000).catch(async (e) => {
       throw new Error(`${e.message}. Page: ${(await text()).slice(0, 400).replace(/\s+/g, " ")}`);
     });
-    expect((await page.locator(".stat .value").first().innerText()) === "8", "sync stored skipped channels");
+    expect((await storedChannels()) === "8", "sync stored skipped channels");
 
     // Showing it imports it again (with a sync started right away).
     await page.goto(`${cats}?q=UK`);
@@ -422,11 +432,18 @@ export async function runChecks({ base: B, provider: PROV, shotsDir: SHOTS, chan
     const mine = () => page.locator("table.dense tbody tr", { hasText: chan }).first();
     await row.locator("button.logo-pick").first().click();
     await until(async () => /set by you/.test(await innerTextOf(mine())), "clicked logo not saved", 15_000);
-    await mine().locator('input[name="url"]').fill("https://example.com/e2e-logo.png");
-    await mine().locator('button:has-text("Set")').click();
+    const more = () => mine().locator(`summary[aria-label="More for ${chan}"]`).click();
+    const address = mine().locator('input[name="url"]');
+    const set = mine().getByRole("button", { name: "Set", exact: true });
+    await more();
+    await address.fill("not an address");
+    await set.click();
+    expect(await address.isVisible(), "the menu closed on an address that isn't one");
+    await address.fill("https://example.com/e2e-logo.png");
+    await set.click();
     await until(async () => /Custom/.test(await innerTextOf(mine())), "logo URL not saved", 15_000);
     // Back to automatic, so later steps (fixes carried on switch) see no logo choice.
-    await mine().locator(`summary[aria-label="More for ${chan}"]`).click();
+    await more();
     await mine().locator('button:has-text("Back to automatic")').click();
     await until(async () => !/set by you/.test(await innerTextOf(mine())), "logo not back to automatic", 15_000);
     return `${n} iptv-org logo(s); picked and set a logo for ${chan}`;
@@ -704,8 +721,8 @@ export async function runChecks({ base: B, provider: PROV, shotsDir: SHOTS, chan
   const names = (list) => list.map((c) => c.category_name).sort();
   const playlistVod = async (on) => {
     await page.goto(`${B}/admin/sources/${alice}`);
-    await page.locator("h2#films + div.card").getByRole("button", { name: on ? "Turn on" : "Turn off", exact: true }).click();
-    await until(async () => (await page.locator("h2#films + div.card").innerText()).includes(on ? "On for this playlist" : "Off"), `playlist films not ${on ? "on" : "off"}`);
+    await page.locator("#films").getByRole("button", { name: on ? "Turn on" : "Turn off", exact: true }).click();
+    await until(async () => (await page.locator("#films").innerText()).includes(on ? "On for this playlist" : "Off"), `playlist films not ${on ? "on" : "off"}`);
   };
   const livingVod = async (on) => {
     await page.goto(`${B}/admin/sources/${alice}/players`);
@@ -722,7 +739,7 @@ export async function runChecks({ base: B, provider: PROV, shotsDir: SHOTS, chan
 
   await step("Movies & series are off by default: the playlist says so, and a TV gets no movies, series or plays", async () => {
     await page.goto(`${B}/admin/sources/${alice}`);
-    expect((await page.locator("h2#films + div.card").innerText()).includes("Off"), "playlist card doesn't say Off");
+    expect((await page.locator("#films").innerText()).includes("Off"), "playlist card doesn't say Off");
     expect((await tvJson("get_vod_categories")).length === 0, "film categories while off");
     expect((await tvJson("get_series_categories")).length === 0, "series categories while off");
     expect((await tvPlay(`/movie/${living.username}/${living.password}/5001.mkv`)).status() === 404, "film plays while off");
@@ -1081,7 +1098,7 @@ export async function runChecks({ base: B, provider: PROV, shotsDir: SHOTS, chan
     return "off and on again";
   });
   await step("Films & series steps: the Overview shows all three done; a new player gets them; Turn on for all players", async () => {
-    const steps = page.locator("h2#films + div.card");
+    const steps = page.locator("#films");
     await page.goto(`${B}/admin/sources/${alice}`);
     const done = await steps.innerText();
     expect(done.includes("1 of 1 player on") && (await steps.locator("li.done").count()) === 3, `steps not all done: ${done}`);
@@ -1377,7 +1394,7 @@ export async function runChecks({ base: B, provider: PROV, shotsDir: SHOTS, chan
     expect(/NHL Network/.test(first) && /Watched once/.test(first), `first No guide row: ${first}`);
     await shot("11b-guide-watched");
     await page.goto(`${B}/admin/sources/${alice}#guide`);
-    expect(/1 watched without a guide/.test(await page.locator("#guide + .card").innerText()), "playlist page doesn't flag it");
+    expect(/1 watched without a guide/.test(await page.locator("#guide").innerText()), "playlist page doesn't flag it");
     // Matched tab: the fake guide has "<name> Live" on now for every channel.
     await until(async () => {
       await page.goto(`${B}/admin/sources/${alice}/guide?show=matched`);
@@ -1410,8 +1427,9 @@ export async function runChecks({ base: B, provider: PROV, shotsDir: SHOTS, chan
     const onTv = async () => (await (await admin.request.get(`${B}/player_api.php?${q}&action=get_live_streams`)).json()).some((s) => s.name === "ESPN");
     const plays = async () => (await admin.request.get(`${B}/live/${living.username}/${living.password}/103.ts`, { maxRedirects: 0 })).status();
     const row = page.locator("table.dense tbody tr").filter({ hasText: /^\s*ESPN/ });
+    const more = row.locator('summary[aria-label^="More for"]');
     const hide = async () => {
-      await row.locator("summary").click();
+      await more.click();
       await row.getByRole("button", { name: "Hide channel" }).click();
       await row.getByRole("button", { name: "Undo" }).waitFor();
     };
@@ -1426,11 +1444,11 @@ export async function runChecks({ base: B, provider: PROV, shotsDir: SHOTS, chan
     await shot("11d-guide-hide-channel");
     await row.getByRole("button", { name: "Undo" }).click();
     await until(onTv, "Undo didn't bring it back");
-    await row.locator("summary").waitFor();
+    await more.waitFor();
     // Saving fails: the row goes back to how it was and says so.
     const fail = (route) => (route.request().method() === "POST" ? route.abort() : route.continue());
     await page.route(/\/guide/, fail);
-    await row.locator("summary").click();
+    await more.click();
     await row.getByRole("button", { name: "Hide channel" }).click();
     await page.getByText("Couldn't save that. Try again.").waitFor({ timeout: 5000 });
     await page.unroute(/\/guide/, fail);
@@ -1449,7 +1467,7 @@ export async function runChecks({ base: B, provider: PROV, shotsDir: SHOTS, chan
       return (await page.getByRole("button", { name: "Sync channels now" }).count()) === 1;
     }, "sync didn't end", 30_000);
     expect(!(await onTv()), "the sync showed it again");
-    expect((await page.locator(".tabs a.active").innerText()) === "Hidden (1)", "Hidden tab wrong");
+    expect(/^Hidden\s*1$/.test(await page.locator(".tabs a.active").innerText()), "Hidden tab wrong");
     await shot("11e-guide-hidden");
     await row.getByRole("button", { name: "Show" }).click();
     await until(onTv, "Show didn't bring it back");
@@ -1573,7 +1591,7 @@ export async function runChecks({ base: B, provider: PROV, shotsDir: SHOTS, chan
     // Back as it was for the checks that follow: automatic matching for NHL Network, extra feed gone.
     const nhl = page.locator("tr", { hasText: "NHL Network" }).first();
     await page.goto(`${B}/admin/sources/${alice}/guide?show=manual`);
-    await nhl.locator("summary").click();
+    await nhl.locator('summary[aria-label^="More for"]').click();
     await nhl.locator('button:has-text("Back to automatic")').click();
     await until(async () => {
       await page.goto(`${B}/admin/sources/${alice}/guide?show=manual`);
@@ -1637,7 +1655,7 @@ export async function runChecks({ base: B, provider: PROV, shotsDir: SHOTS, chan
     await play(101);
     await until(async () => {
       await page.goto(`${B}/admin/sources/${alice}`);
-      return /1 of 2 in use/.test(await innerTextOf(page.locator(".stat", { hasText: "Streams at once" })));
+      return /Streams in use\s+1 of 2/.test(await innerTextOf(page.locator(".stat-tile", { hasText: "Streams in use" })));
     }, "playlist page doesn't show 1 of 2 in use", 20_000);
     // Both in use when the TV starts another channel: the alert names it.
     await admin.request.get(`${PROV}/__active?n=2`);
@@ -1789,7 +1807,7 @@ export async function runChecks({ base: B, provider: PROV, shotsDir: SHOTS, chan
     // A fix on Alice: NHL Network has no guide (UK| ENTERTAINMENT is already hidden there).
     await page.goto(`${B}/admin/sources/${alice}/guide`);
     const nhl = page.locator("tr", { hasText: "NHL Network" });
-    await openMenu(nhl);
+    await nhl.locator('summary[aria-label^="More for"]').click();
     await nhl.locator('button:has-text("No guide for this channel")').click();
     await until(async () => {
       await page.goto(`${B}/admin/sources/${alice}/guide?show=manual`);
@@ -1989,7 +2007,7 @@ export async function runChecks({ base: B, provider: PROV, shotsDir: SHOTS, chan
     const main = await page.locator("main").innerText();
     expect(/All playlists: [\d,]+ of [\d,]+ visible channels have a guide \(\d+%\): [\d,]+ from the provider.s guide, [\d,]+ from other feeds/.test(main), `no coverage total: ${main.replace(/\s+/g, " ").slice(0, 400)}`);
     await page.goto(`${B}/admin/sources/${alice}#guide`);
-    expect(/[1-9]\d* of \d+ visible channels have a guide \(\d+%\)\s*[1-9]\d* from the provider.s guide, \d+ from other feeds \(\d+%\) · 1 more shows its name or event/.test(await page.locator("#guide + .card").innerText()), `playlist coverage line: ${(await page.locator("#guide + .card").innerText()).split("\n")[0]}`);
+    expect(/[1-9]\d* of \d+ visible channels have a guide \(\d+%\)\s*[1-9]\d* from the provider.s guide, \d+ from other feeds \(\d+%\) · 1 more shows its name or event/.test(await page.locator("#guide").innerText()), `playlist coverage line: ${(await page.locator("#guide").innerText()).split("\n")[0]}`);
     await page.goto(`${B}/admin/guides`);
     await page.fill('input[aria-label="Feed name"]', "Test feed");
     await page.fill('input[aria-label="XMLTV URL"]', `${PROV}/xmltv.php`);
@@ -2432,7 +2450,7 @@ export async function runChecks({ base: B, provider: PROV, shotsDir: SHOTS, chan
   });
   await step("Use the new list: a much shorter list is taken when the admin says it's real", async () => {
     // Last, because it really drops channels.
-    const count = async () => { await page.goto(`${B}/admin/sources/${alice}`); return (await innerTextOf(page.locator(".stat .value").first())).trim(); };
+    const count = async () => { await page.goto(`${B}/admin/sources/${alice}`); return storedChannels(); };
     await fetch(`${PROV}/__short?on=1`);
     try {
       await page.goto(`${B}/admin/sources/${alice}`);

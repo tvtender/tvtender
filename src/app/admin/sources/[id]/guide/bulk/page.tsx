@@ -65,10 +65,12 @@ export default async function BulkGuideMatchPage({ params }: { params: Promise<{
     <>
       <Link href={`/admin/sources/${id}/guide`} className="back-link"><ArrowLeft size={14} aria-hidden="true" /> Guide matches</Link>
       <div className="page-head">
-        <h1>Match guides now</h1>
-        <span className="meta">{source.name}</span>
+        <div className="page-title">
+          <h1>Match guides now</h1>
+          <p>{source.name}</p>
+        </div>
       </div>
-      <p className="muted" style={{ marginTop: 0 }}>
+      <p className="muted">
         The closest guide in your feeds for each channel that has none. Likely ones are chosen for you; check the rest.
         Nothing changes until you click Apply. Applied guides count as set by you, so syncs keep them.
       </p>
@@ -79,9 +81,9 @@ export default async function BulkGuideMatchPage({ params }: { params: Promise<{
           {wanted.length ? `None of the ${wanted.length.toLocaleString()} channels without a guide has a close match in your feeds.` : "Every channel has a guide."}
         </MessageBar>
       ) : (
-        <form action={applyGuideMatches} className="card">
+        <form action={applyGuideMatches} className="card list-card">
           <input type="hidden" name="sourceId" value={id} />
-          <div className="toolbar meta">
+          <div className="toolbar meta list-bar">
             <span>
               {withCandidates.length.toLocaleString()} channel{withCandidates.length === 1 ? "" : "s"} with a possible guide · {likelyCount.toLocaleString()} chosen for you
               {wanted.length > MAX_ROWS && ` · the first ${MAX_ROWS} of ${wanted.length.toLocaleString()} without a guide (watched first)`}
@@ -90,16 +92,15 @@ export default async function BulkGuideMatchPage({ params }: { params: Promise<{
             <span className="spacer" />
             <SubmitButton pendingText="Applying…">Apply chosen guides</SubmitButton>
           </div>
-          <div className="table-wrap" style={{ marginTop: 8 }}>
-            <table className="dense">
+            <table className="dense rows pick-rows">
               <thead>
                 <tr><th>Channel</th><th>Guide to use</th><th /></tr>
               </thead>
               <tbody>
                 {withCandidates.map(({ c, sugg, likely }) => (
                   <tr key={c.id}>
-                    <td style={{ minWidth: 180 }}>
-                      {c.name}
+                    <td>
+                      <span className="cell-name">{c.name}</span>
                       <span className="sub">{c.category?.name}</span>
                     </td>
                     <td className="pick-cell">
@@ -112,19 +113,20 @@ export default async function BulkGuideMatchPage({ params }: { params: Promise<{
                         ))}
                       </select>
                     </td>
-                    <td style={{ whiteSpace: "nowrap" }}>
-                      {likely ? (
-                        <Status tone="success" label="Likely" title="Close name match and clearly the best one" />
-                      ) : (
-                        <Status tone="neutral" label="Check" title="Not close enough to choose for you: pick one if it's right" />
-                      )}
+                    <td>
+                      <span className="as-pill">
+                        {likely ? (
+                          <Status tone="success" label="Likely" title="Close name match and clearly the best one" />
+                        ) : (
+                          <Status tone="neutral" label="Check" title="Not close enough to choose for you: pick one if it's right" />
+                        )}
+                      </span>
                     </td>
                   </tr>
                 ))}
               </tbody>
             </table>
-          </div>
-          <div style={{ display: "flex", justifyContent: "flex-end", marginTop: 8 }}>
+          <div className="list-foot-actions">
             <SubmitButton pendingText="Applying…">Apply chosen guides</SubmitButton>
           </div>
         </form>

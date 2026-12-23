@@ -104,19 +104,19 @@ export async function SourceHeader({ id, tab, messages = {} }: { id: string; tab
     <>
       {running && <AutoRefresh seconds={3} />}
       <Link href="/admin/sources" className="back-link"><ArrowLeft size={14} aria-hidden="true" /> Playlists</Link>
-      <div className="page-head">
+      <div className="page-head playlist-head">
         <h1>{source.name}</h1>
-        <SourceStatus st={st} expiresAt={source.expiresAt} enabled={source.enabled} warnDays={expiryDays} />
+        <span className="as-pill"><SourceStatus st={st} expiresAt={source.expiresAt} enabled={source.enabled} warnDays={expiryDays} /></span>
         <span className="spacer" />
-        <form action={syncSourceAction}>
-          <input type="hidden" name="id" value={id} />
-          <input type="hidden" name="tab" value={tab} />
-          <SubmitButton disabled={running} pendingText="Starting sync…">{running ? "Syncing…" : "Sync channels now"}</SubmitButton>
-        </form>
         <form action={testSourceAction}>
           <input type="hidden" name="id" value={id} />
           <input type="hidden" name="tab" value={tab} />
           <SubmitButton className="secondary" pendingText="Testing…">Test connection</SubmitButton>
+        </form>
+        <form action={syncSourceAction}>
+          <input type="hidden" name="id" value={id} />
+          <input type="hidden" name="tab" value={tab} />
+          <SubmitButton disabled={running} pendingText="Starting sync…">{running ? "Syncing…" : "Sync channels now"}</SubmitButton>
         </form>
       </div>
       <nav className="page-tabs" aria-label="Playlist">

@@ -42,26 +42,19 @@ export function GroupPicker({ sourceId, groups, action }: Props) {
         <input key={k} type="hidden" name="was" value={k} />
       ))}
 
-      <div className="toolbar" style={{ marginBottom: 8 }}>
+      <div className="card-body">
+      <div className="toolbar">
         <input
+          type="search"
           value={filter}
           onChange={(e) => setFilter(e.target.value)}
-          placeholder="Find code, e.g. US"
+          placeholder="Find a code, e.g. US"
           aria-label="Find group"
-          style={{ width: 170 }}
         />
-        <button type="button" className="secondary" onClick={() => setSelected(new Set())}>Select none</button>
         <button type="button" className="secondary" onClick={() => setSelected(new Set(groups.map((g) => g.key)))}>
           Select all
         </button>
-        <button type="button" className="secondary" onClick={() => setSelected(new Set(initial))} disabled={!changed}>
-          Undo changes
-        </button>
-        <span className="spacer" />
-        <span className="meta">
-          {selected.size} group{selected.size === 1 ? "" : "s"} · ~{channelsSelected.toLocaleString()} channels
-        </span>
-        <SubmitButton disabled={!changed} pendingText="Applying…">Apply</SubmitButton>
+        <button type="button" className="secondary" onClick={() => setSelected(new Set())}>Select none</button>
       </div>
 
       <div className="group-grid">
@@ -73,7 +66,7 @@ export function GroupPicker({ sourceId, groups, action }: Props) {
               <input type="checkbox" checked={on} onChange={() => toggle(g.key)} />
               <span className="code">{g.key}</span>
               <span className="muted">
-                {g.channels.toLocaleString()} ch · {g.categories} cat
+                {g.channels.toLocaleString("en-US")} channel{g.channels === 1 ? "" : "s"} · {g.categories} categor{g.categories === 1 ? "y" : "ies"}
                 {partial && ` · ${g.visibleCategories} shown`}
               </span>
               <Link
@@ -91,6 +84,16 @@ export function GroupPicker({ sourceId, groups, action }: Props) {
         Tick the groups to keep and click Apply. Groups you don&apos;t change keep any fine-tuning you&apos;ve done.
         Hover over a group to see example categories (e.g. <code>AR</code> is Arabic, not Argentina).
       </p>
+      </div>
+      <div className="home-row">
+        <span className="home-row-main muted">
+          {selected.size} group{selected.size === 1 ? "" : "s"} selected, about {channelsSelected.toLocaleString("en-US")} channels
+        </span>
+        <button type="button" className="secondary" onClick={() => setSelected(new Set(initial))} disabled={!changed}>
+          Undo changes
+        </button>
+        <SubmitButton disabled={!changed} pendingText="Applying…">Apply</SubmitButton>
+      </div>
     </form>
   );
 }

@@ -6,6 +6,7 @@ What changed in each release. Updating: run the installer again (see the README)
 
 - **A new look for the admin pages, part 1.** The menu is on the left, with the number of open alerts beside Alerts; on a phone or in a narrow window it opens with a button. New colors, cards and buttons, and the Inter font, served by TV Tender itself. The EPG page is now called Guide.
 - **Home and People, part 2 of the new look.** Home starts with four numbers: TVs online, playlists working, channels with a guide and open alerts. On People every TV has its own tile with its playlist, channels, setup link and login.
+- **Playlists, part 3 of the new look.** A playlist's page starts with five numbers: visible channels, guide, streams in use, expiry and owner. Its lists have taller rows with logos on the Guide tab, players show as the same tiles as on People, and setting a guide id or your own logo is in a menu. Playlists can be searched by name or person, and Categories lists them right away.
 - **Fixed:** an alert about a TV that can't play could come up to 15 minutes late, when the report arrived while alerts were already being checked.
 
 ## 0.9.15 (2026-12-22)
