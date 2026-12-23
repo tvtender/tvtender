@@ -5,7 +5,6 @@ import { countFixes } from "@/lib/carry-fixes";
 import { decryptSecret } from "@/lib/crypto";
 import { db } from "@/lib/db";
 import { describePlaylistUrl } from "@/lib/m3u";
-import { RenameSourceForm } from "@/components/RenameSourceForm";
 import { SubmitButton } from "@/components/SubmitButton";
 import { deleteSource, updateSource } from "../../actions";
 import { SourceHeader } from "../SourceHeader";
@@ -46,63 +45,81 @@ export default async function SourceSettings({
   return (
     <>
       <SourceHeader id={id} tab="settings" messages={{ error, ok, fixes, ids }} />
-      <div className="card">
-        <RenameSourceForm id={id} name={source.name} back={`/admin/sources/${id}/settings`} />
-        <form action={updateSource} className="edit-grid">
+      <section className="card list-card">
+        <div className="list-card-head"><h2>Details</h2></div>
+        <form action={updateSource}>
           <input type="hidden" name="id" value={id} />
-          {isM3u ? (
-            <>
-              <label className="wide">
-                New playlist URL (leave blank to keep the current one)
-                <input name="url" type="url" placeholder={playlistShown ?? ""} />
-              </label>
+          <div className="card-body settings-fields">
+            <div className="edit-grid">
               <label>
-                Max simultaneous streams (shown to players)
-                <input name="maxConnections" type="number" min={1} max={99} defaultValue={source.maxConnections ?? ""} style={{ width: 120 }} />
+                Name
+                <input name="name" defaultValue={source.name} maxLength={80} required />
               </label>
-            </>
-          ) : (
-            <>
-              <label className="tall">
-                Server URLs (one per line, best first)
-                <textarea name="urls" rows={4} defaultValue={source.urls.map((u) => u.url).join("\n")} required />
-              </label>
+              {isM3u ? (
+                <label>
+                  Streams at once (shown to players)
+                  <input name="maxConnections" type="number" min={1} max={99} defaultValue={source.maxConnections ?? ""} />
+                </label>
+              ) : (
+                <>
+                  <label>
+                    Username
+                    <input name="username" defaultValue={source.username} autoComplete="off" />
+                  </label>
+                  <label>
+                    New password (blank keeps the current one)
+                    <input name="password" type="password" autoComplete="new-password" />
+                  </label>
+                </>
+              )}
+            </div>
+            <div className="edit-grid pair">
+              {isM3u ? (
+                <label>
+                  New playlist URL (blank keeps the current one)
+                  <input name="url" type="url" placeholder={playlistShown ?? ""} />
+                </label>
+              ) : (
+                <label>
+                  Server URLs (one per line, best first)
+                  <textarea name="urls" rows={4} defaultValue={source.urls.map((u) => u.url).join("\n")} required />
+                </label>
+              )}
               <label>
-                Username
-                <input name="username" defaultValue={source.username} autoComplete="off" />
+                Notes (only admins see them)
+                <textarea name="notes" rows={isM3u ? 2 : 4} maxLength={2000} defaultValue={source.notes ?? ""} style={{ fontFamily: "inherit", fontSize: "inherit" }} />
               </label>
-              <label>
-                New password (blank keeps the current one)
-                <input name="password" type="password" autoComplete="new-password" />
-              </label>
-            </>
-          )}
-          <label className="wide">
-            Notes (only admins see them)
-            <textarea name="notes" rows={2} maxLength={2000} defaultValue={source.notes ?? ""} style={{ fontFamily: "inherit", fontSize: "inherit" }} />
-          </label>
-          <div className="wide row-form" style={{ justifyContent: "space-between", flexWrap: "wrap" }}>
-            <label style={{ display: "flex", alignItems: "center", gap: "8px" }}>
-              <input type="checkbox" className="switch" role="switch" name="enabled" defaultChecked={source.enabled} /> Enabled (included in scheduled syncs)
+            </div>
+          </div>
+          <div className="home-row">
+            <label className="switch-row">
+              <input type="checkbox" className="switch" role="switch" name="enabled" defaultChecked={source.enabled} />
+              <span className="home-row-main">
+                <span className="home-row-name">Enabled</span>
+                <span className="muted">Included in scheduled syncs</span>
+              </span>
             </label>
             <SubmitButton pendingText="Saving…">Save</SubmitButton>
           </div>
         </form>
+      </section>
 
-        <form action={deleteSource} className="inline danger-zone" style={{ alignItems: "center" }}>
+      <section className="card list-card danger-card">
+        <form action={deleteSource} className="home-row danger-zone">
           <input type="hidden" name="id" value={id} />
-          <label style={{ display: "flex", alignItems: "center", gap: "6px", margin: 0 }}>
-            <input type="checkbox" name="confirm" required /> Delete this playlist and all its channels and guide data
-          </label>
-          <SubmitButton className="danger" pendingText="Deleting…">Delete playlist</SubmitButton>
+          <div className="home-row-main">
+            <span className="home-row-name">Delete this playlist</span>
+            <label className="check-line">
+              <input type="checkbox" name="confirm" required /> Yes, with all its channels and guide data
+            </label>
           {source.playerLogins.length > 0 &&
             (otherSources.length > 0 ? (
-              <span className="muted" style={{ fontSize: "12px" }}>
+              <span className="muted">
                 Its players move to {otherSources[0].name}, keeping their logins
                 {ownFixes.epg || ownFixes.other ? `, and your ${ownFixes.epg ? (ownFixes.other ? "EPG fixes and other changes" : "EPG fixes") : "channel changes"} go with them` : ""}.
               </span>
             ) : (
-              <span className="warn-text" style={{ fontSize: "12px" }}>
+              <span className="warn-text">
                 Its players are deleted too
                 {ownFixes.epg || ownFixes.other
                   ? `, and your ${[ownFixes.epg ? `${ownFixes.epg} EPG fix${ownFixes.epg === 1 ? "" : "es"}` : "", ownFixes.other ? `${ownFixes.other} other change${ownFixes.other === 1 ? "" : "s"}` : ""].filter(Boolean).join(" and ")} ${ownFixes.epg + ownFixes.other === 1 ? "is" : "are"} lost`
@@ -110,8 +127,10 @@ export default async function SourceSettings({
                 . Add the new playlist first, then delete this one.
               </span>
             ))}
+          </div>
+          <SubmitButton className="danger" pendingText="Deleting…">Delete playlist</SubmitButton>
         </form>
-      </div>
+      </section>
     </>
   );
 }

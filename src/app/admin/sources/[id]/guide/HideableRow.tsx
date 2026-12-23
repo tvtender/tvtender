@@ -2,6 +2,7 @@
 
 import { createContext, useContext, useState, useTransition } from "react";
 import { EyeOff, LoaderCircle } from "lucide-react";
+import { ChannelLogo } from "@/components/ChannelLogo";
 import { Status } from "@/components/Status";
 import { setChannelHidden } from "./actions";
 
@@ -11,7 +12,7 @@ const HideContext = createContext<() => void>(() => {});
  * A channel's row that can be hidden from its ⋯ menu. The row stays where it is, saying so, with an Undo: a list that
  * jumps up under the pointer makes hiding several in a row error-prone. It's gone the next time the page loads.
  */
-export function HideableRow({ id, name, category, children }: { id: string; name: string; category: string | null; children: React.ReactNode }) {
+export function HideableRow({ id, name, category, logo, children }: { id: string; name: string; category: string | null; logo: string | null; children: React.ReactNode }) {
   const [hidden, setHidden] = useState(false);
   const [failed, setFailed] = useState(false);
   const [saving, start] = useTransition();
@@ -29,8 +30,13 @@ export function HideableRow({ id, name, category, children }: { id: string; name
     return (
       <tr className="off">
         <td>
-          {name}
-          <span className="sub">{category}</span>
+          <div className="channel-cell">
+            <ChannelLogo src={logo} />
+            <span>
+              <span className="cell-name">{name}</span>
+              <span className="sub">{category}</span>
+            </span>
+          </div>
         </td>
         <td>
           <Status tone="neutral" icon={EyeOff} label="Hidden from TVs" />
@@ -38,7 +44,7 @@ export function HideableRow({ id, name, category, children }: { id: string; name
         </td>
         <td>
           <div className="cell-actions">
-            <button type="button" className="secondary sm" disabled={saving} aria-busy={saving} onClick={() => save(false)}>
+            <button type="button" className="secondary" disabled={saving} aria-busy={saving} onClick={() => save(false)}>
               {saving ? <LoaderCircle size={14} className="spin" aria-label="Saving" /> : "Undo"}
             </button>
           </div>

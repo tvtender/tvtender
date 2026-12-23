@@ -6,9 +6,10 @@ import { db } from "@/lib/db";
 import { describePlaylistUrl } from "@/lib/m3u";
 import { visibleChannelWhere } from "@/lib/player";
 import { WATCHED_DAYS, watchedWithoutGuide } from "@/lib/epg/watched";
-import { Circle, CircleCheck, RefreshCw, StickyNote } from "lucide-react";
+import { Check, RefreshCw, StickyNote } from "lucide-react";
 import { Status } from "@/components/Status";
-import { appName } from "@/lib/activity";
+import { appName, ONLINE_MS } from "@/lib/activity";
+import { alertSettings } from "@/lib/alerts";
 import { timeAgo } from "@/lib/status";
 import { assignSource } from "../actions";
 import { SourceHeader } from "./SourceHeader";
@@ -23,7 +24,27 @@ import { streamsInUse } from "@/lib/streams";
 import { setAllPlayersVod, setVodEnabled } from "../vod-actions";
 
 function StepIcon({ done }: { done: boolean }) {
-  return done ? <CircleCheck className="tone-success" size={18} aria-label="Done" /> : <Circle size={18} aria-label="To do" />;
+  return (
+    <span className="step-icon">
+      {done && <Check size={14} aria-hidden="true" />}
+      <span className="sr-only">{done ? "Done" : "To do"}</span>
+    </span>
+  );
+}
+
+/** One number at the top; with `href` the whole tile opens the page it's about. */
+function Tile({ label, value, of, href, id, children }: { label: string; value: React.ReactNode; of?: React.ReactNode; href?: string; id?: string; children?: React.ReactNode }) {
+  const body = (
+    <>
+      <span className="stat-label">{label}</span>
+      <span className="stat-value">
+        {value}
+        {of != null && <span className="of"> {of}</span>}
+      </span>
+      {children}
+    </>
+  );
+  return href ? <Link href={href} className="stat-tile" id={id}>{body}</Link> : <div className="stat-tile" id={id}>{body}</div>;
 }
 
 function maskUser(u: string) {
@@ -56,7 +77,12 @@ export default async function SourceDetail({
 
   // People, for the owner picker.
   const people = await db.user.findMany({ orderBy: [{ name: "asc" }, { email: "asc" }], select: { id: true, name: true, email: true } });
-  const activePlayers = source.playerLogins.filter((l) => !l.revokedAt).length;
+  const players = source.playerLogins.filter((l) => !l.revokedAt);
+  const activePlayers = players.length;
+  const { expiryDays } = await alertSettings();
+  const now = Date.now();
+  const daysLeft = source.expiresAt ? Math.ceil((source.expiresAt.getTime() - now) / 86_400_000) : null;
+  const inUse = streamsInUse(source);
 
   const [visibleCategories, visibleChannels] = await Promise.all([
     db.category.count({ where: { sourceId: id, hidden: false } }),
@@ -75,6 +101,8 @@ export default async function SourceDetail({
     }
   }
   const guideStats = (guideLog?.stats ?? {}) as GuideStats;
+  const guideKnown = guideLog?.status === "OK" && guideStats.visible != null;
+  const guidePct = guideKnown && guideStats.visible ? Math.round(((guideStats.matched ?? 0) / guideStats.visible) * 100) : null;
   const watchedNoGuide = await watchedWithoutGuide(id, visibleChannelWhere(id));
   // Films & series (Xtream only): how many categories are shown, per kind.
   const vodCounts = isM3u ? [] : await db.vodCategory.groupBy({ by: ["kind", "hidden"], where: { sourceId: id }, _count: { _all: true } });
@@ -85,8 +113,8 @@ export default async function SourceDetail({
   const films = vodTally("FILM");
   const series = vodTally("SERIES");
   const vodShown = films.shown + series.shown;
-  const vodPlayers = source.playerLogins.filter((l) => !l.revokedAt).length;
-  const vodPlayersOn = source.playerLogins.filter((l) => !l.revokedAt && l.vodEnabled).length;
+  const vodPlayers = activePlayers;
+  const vodPlayersOn = players.filter((l) => l.vodEnabled).length;
   const vodReady = source.vodEnabled && vodShown > 0 && vodPlayersOn > 0;
 
   const lastLog = source.syncLogs[0];
@@ -96,108 +124,152 @@ export default async function SourceDetail({
   return (
     <>
       <SourceHeader id={id} tab="overview" messages={{ error, ok, fixes, ids }} />
-      {source.notes && (
-        <div className="card" style={{ marginBottom: "12px", whiteSpace: "pre-wrap" }}>
-          <span className="muted"><StickyNote size={14} aria-hidden="true" style={{ verticalAlign: "-2px" }} /> Notes </span>
-          <Link href={`/admin/sources/${id}/settings`} style={{ fontSize: "13px" }}>edit</Link>
-          <div style={{ marginTop: "4px" }}>{source.notes}</div>
-        </div>
-      )}
-
-      <div className="card statstrip">
-        <div className="stat">
-          <div className="value">{source._count.channels.toLocaleString()}</div>
-          <div className="label">Channels · {source._count.categories} categories</div>
-        </div>
-        <div className="stat">
-          <div className="value">{visibleChannels.toLocaleString()} <span className="of">of {source._count.channels.toLocaleString()}</span></div>
-          <div className="label">
-            Visible · {visibleCategories}/{source._count.categories} categories ·{" "}
-            <Link href={`/admin/sources/${id}/categories`}>Choose</Link>
-          </div>
-        </div>
-        <div className="stat">
-          <div className="value">{source.expiresAt ? source.expiresAt.toLocaleDateString() : "—"}</div>
-          <div className="label">Subscription expires</div>
-        </div>
-        <div className="stat">
-          <div className="value">
-            {streamsInUse(source) != null ? (
-              <>{streamsInUse(source)} <span className="of">of {source.maxConnections ?? "?"} in use</span></>
-            ) : (
-              source.maxConnections ?? "—"
-            )}
-          </div>
-          <div className="label">
-            Streams at once
-            {streamsInUse(source) != null && ` · checked ${Math.max(1, Math.round((Date.now() - source.activeCheckedAt!.getTime()) / 60_000))} min ago`}
-          </div>
-        </div>
-        <div className="stat owner" id="owner">
-          {activePlayers === 0 ? (
-            <form action={assignSource} className="row-form">
-              <input type="hidden" name="id" value={id} />
-              <select name="ownerUserId" defaultValue={source.ownerUserId ?? ""} aria-label="Owner">
-                <option value="">Unassigned</option>
-                {people.map((u) => (
-                  <option key={u.id} value={u.id}>{userLabel(u)}</option>
-                ))}
-              </select>
-              <SubmitButton className="secondary" pendingText="Saving…">{source.owner ? "Change" : "Assign"}</SubmitButton>
-            </form>
+      <div className="stat-tiles fit">
+        <Tile href={`/admin/sources/${id}/categories`} label="Visible channels" value={visibleChannels.toLocaleString("en-US")} of={`of ${source._count.channels.toLocaleString("en-US")}`}>
+          <span className="stat-note">{visibleCategories} of {source._count.categories} categories</span>
+        </Tile>
+        <Tile href={`/admin/sources/${id}/guide`} label="With a guide" value={guidePct == null ? "–" : `${guidePct}%`}>
+          <span className="stat-note">
+            {guideKnown ? `${(guideStats.matched ?? 0).toLocaleString("en-US")} of ${guideStats.visible!.toLocaleString("en-US")} channels` : "Not matched yet"}
+          </span>
+        </Tile>
+        {inUse != null ? (
+          <Tile label="Streams in use" value={inUse} of={`of ${source.maxConnections ?? "?"}`}>
+            <span className="stat-note">Checked {Math.max(1, Math.round((now - source.activeCheckedAt!.getTime()) / 60_000))} min ago</span>
+          </Tile>
+        ) : (
+          <Tile label="Streams at once" value={source.maxConnections ?? "–"}>
+            <span className="stat-note">{source.maxConnections ? "The provider's limit" : "The provider doesn't say"}</span>
+          </Tile>
+        )}
+        <Tile
+          label="Expires"
+          value={source.expiresAt ? source.expiresAt.toLocaleDateString("en-US", { month: "short", day: "numeric" }) : "–"}
+          of={source.expiresAt?.getFullYear()}
+        >
+          {daysLeft == null ? (
+            <span className="stat-note">No expiry date</span>
           ) : (
-            <div className="value">{source.owner ? userLabel(source.owner) : "unassigned"}</div>
+            <span className={`stat-note${daysLeft <= 0 ? " tone-error" : daysLeft <= expiryDays ? " tone-warning" : ""}`}>
+              {daysLeft <= 0 ? "Expired" : `${daysLeft} day${daysLeft === 1 ? "" : "s"} left`}
+            </span>
           )}
-          <div className="label">
-            Owner · {isM3u ? "M3U playlist" : `login ${maskUser(source.username)}`}
-            {activePlayers > 0 && ` · fixed while ${activePlayers} player${activePlayers === 1 ? " uses" : "s use"} it`}
-          </div>
-        </div>
+        </Tile>
+        <Tile
+          id="owner"
+          label="Owner"
+          value={
+            activePlayers > 0 ? (
+              <span className="stat-name">{source.owner ? userLabel(source.owner) : "Unassigned"}</span>
+            ) : (
+              <form action={assignSource} className="owner-form">
+                <input type="hidden" name="id" value={id} />
+                <select name="ownerUserId" defaultValue={source.ownerUserId ?? ""} aria-label="Owner">
+                  <option value="">Unassigned</option>
+                  {people.map((u) => (
+                    <option key={u.id} value={u.id}>{userLabel(u)}</option>
+                  ))}
+                </select>
+                <SubmitButton className="secondary" pendingText="">{source.owner ? "Change" : "Assign"}</SubmitButton>
+              </form>
+            )
+          }
+        >
+          {activePlayers > 0 && (
+            <span className="stat-note" title="The owner can't change while players use the playlist">
+              {activePlayers} player{activePlayers === 1 ? " uses" : "s use"} it
+            </span>
+          )}
+        </Tile>
       </div>
 
-      <h2>Connection</h2>
-      <div className="card">
-        {isM3u ? (
-          <p style={{ margin: 0 }}>
-            <code style={{ wordBreak: "break-all" }}>{playlistShown}</code>
-            <span className="muted" style={{ fontSize: "12px" }}>
-              {" "}· M3U playlist, login hidden. Downloaded on every sync; groups become categories; no movies, series or catch-up.
-            </span>
-          </p>
-        ) : (
-          <div>
-            {source.urls.map((u, i) => (
-              <div key={u.id} className="list-row" style={i === 0 ? { paddingTop: 0 } : undefined}>
-                {u.lastError ? (
-                  <Status tone="error" label="Failing" title={u.lastError} iconOnly />
-                ) : u.lastOkAt ? (
-                  <Status tone="success" label="Working" iconOnly />
-                ) : (
-                  <Status tone="neutral" label="Not tried yet" iconOnly />
-                )}
-                <span style={{ wordBreak: "break-all" }}>{u.url}</span>
-                {i === 0 && source.urls.length > 1 && <span className="badge">first choice</span>}
-                <span className="spacer" />
-                <span className="meta" title={u.lastOkAt?.toLocaleString()}>
-                  {u.lastOkAt ? `worked ${timeAgo(u.lastOkAt)}` : "never worked"}
-                </span>
-                {u.lastError && (
-                  <span className="error" style={{ flexBasis: "100%", fontSize: 12, paddingLeft: 24 }}>{u.lastError}</span>
-                )}
-              </div>
-            ))}
+      {source.notes && (
+        <section className="card list-card">
+          <div className="list-card-head">
+            <h2><StickyNote size={14} aria-hidden="true" /> Notes</h2>
+            <Link href={`/admin/sources/${id}/settings`}>Edit</Link>
           </div>
-        )}
-        {source.syncLogs.length === 0 ? (
-          <p className="empty" style={{ marginTop: "8px" }}>No syncs yet.</p>
-        ) : (
-          <details style={{ marginTop: "8px" }}>
-            <summary className="sync-summary">
-              Last sync <Status tone={syncTone(lastLog.status)} label={syncLabel(lastLog.status)} />{" "}
-              <span className="muted">{timeAgo(lastLog.startedAt)}</span>
-              {lastLog.message && <span style={{ color: "var(--text)", wordBreak: "break-word" }}> · {lastLog.message}</span>}
-            </summary>
-            <div className="table-wrap">
+          <p className="list-card-foot notes">{source.notes}</p>
+        </section>
+      )}
+
+      <div className="home-lists pair">
+        <section className="card list-card">
+          <div className="list-card-head">
+            <h2>Players</h2>
+            {activePlayers > 0 && <Link href={`/admin/sources/${id}/players`}>Logins and switching</Link>}
+          </div>
+          {activePlayers === 0 && (
+            <p className="empty">
+              No players yet.{" "}
+              {source.owner ? <Link href={`/admin/sources/${id}/players`}>Add one</Link> : <>This playlist is <strong>unassigned</strong>: pick an owner above first.</>}
+            </p>
+          )}
+          {players.map((l) => {
+            const online = l.lastUsedAt != null && now - l.lastUsedAt.getTime() < ONLINE_MS;
+            const app = l.lastUserAgent ? appName(l.lastUserAgent) ?? l.lastUserAgent.slice(0, 40) : null;
+            return (
+              <div key={l.id} className="home-row">
+                <div className="home-row-main">
+                  <span className="home-row-name">{l.name}</span>
+                  <span className="muted">
+                    {l.lastPlayAt && l.lastChannel ? `${l.lastChannel} · ${timeAgo(l.lastPlayAt)}` : l.lastUsedAt ? "Nothing played yet" : "No app has signed in yet"}
+                    {app && ` · ${app}`}
+                  </span>
+                </div>
+                <span className={`pill${online ? " success" : ""}`}>{online ? "Online" : l.lastUsedAt ? `Seen ${timeAgo(l.lastUsedAt)}` : "Never connected"}</span>
+              </div>
+            );
+          })}
+        </section>
+
+        <section className="card list-card">
+          <div className="list-card-head">
+            <h2>Connection</h2>
+            <span className="meta">{isM3u ? "M3U playlist" : `Login ${maskUser(source.username)}`}</span>
+          </div>
+          {isM3u ? (
+            <div className="home-row">
+              <div className="home-row-main">
+                <span className="home-row-name">{playlistShown}</span>
+                <span className="muted">Login hidden. Downloaded on every sync; groups become categories; no movies, series or catch-up.</span>
+              </div>
+            </div>
+          ) : (
+            source.urls.map((u, i) => (
+              <div key={u.id} className="home-row">
+                <div className="home-row-main">
+                  <span className="home-row-name">{u.url}</span>
+                  <span className="muted" title={u.lastOkAt?.toLocaleString()}>
+                    {i === 0 && source.urls.length > 1 && "First choice · "}
+                    {u.lastOkAt ? `worked ${timeAgo(u.lastOkAt)}` : "never worked"}
+                  </span>
+                  {u.lastError && <span className="error">{u.lastError}</span>}
+                </div>
+                <span className="as-pill">
+                  {u.lastError ? (
+                    <Status tone="error" label="Failing" title={u.lastError} />
+                  ) : u.lastOkAt ? (
+                    <Status tone="success" label="Working" />
+                  ) : (
+                    <Status tone="neutral" label="Not tried yet" />
+                  )}
+                </span>
+              </div>
+            ))
+          )}
+          {!lastLog ? (
+            <p className="empty">No syncs yet.</p>
+          ) : (
+            <details className="sync-log">
+              <summary>
+                <span className="home-row-main">
+                  <span className="home-row-name">Last sync, {timeAgo(lastLog.startedAt)}</span>
+                  {lastLog.message && <span className="muted">{lastLog.message}</span>}
+                </span>
+                <span className="as-pill"><Status tone={syncTone(lastLog.status)} label={syncLabel(lastLog.status)} /></span>
+                <span className="as-link">History</span>
+              </summary>
               <table className="dense">
                 <thead>
                   <tr><th>Started</th><th>Type</th><th>Status</th><th>Details</th></tr>
@@ -213,51 +285,29 @@ export default async function SourceDetail({
                   ))}
                 </tbody>
               </table>
-            </div>
-          </details>
-        )}
-      </div>
-
-      <h2>Players</h2>
-      <div className="card">
-        {source.playerLogins.filter((l) => !l.revokedAt).length === 0 ? (
-          <p className="empty" style={{ margin: 0 }}>
-            No players yet.{" "}
-            {source.owner ? <Link href={`/admin/sources/${id}/players`}>Add one</Link> : <>This playlist is <strong>unassigned</strong>: give it to someone first (Owner, above).</>}
-          </p>
-        ) : (
-          source.playerLogins
-            .filter((l) => !l.revokedAt)
-            .map((l) => (
-              <div key={l.id} className="list-row">
-                <strong className="row-name">{l.name}</strong>
-                <span className="muted" style={{ fontSize: "13px" }}>
-                  {l.lastPlayAt && l.lastChannel ? `${l.lastChannel} · ${timeAgo(l.lastPlayAt)}` : l.lastUsedAt ? `last used ${timeAgo(l.lastUsedAt)}` : "not used yet"}
-                  {l.lastUserAgent ? ` · ${appName(l.lastUserAgent) ?? l.lastUserAgent.slice(0, 40)}` : ""}
-                </span>
-              </div>
-            ))
-        )}
-        {source.playerLogins.some((l) => !l.revokedAt) && (
-          <p style={{ margin: "8px 0 0" }}><Link href={`/admin/sources/${id}/players`}>Logins, switching and more →</Link></p>
-        )}
+            </details>
+          )}
+        </section>
       </div>
 
       {!isM3u && (
-        <>
-          <h2 id="films">Movies &amp; series</h2>
-          <div className="card">
-            <p className="muted" style={{ margin: "0 0 10px", fontSize: "13px" }}>
-              {vodReady
-                ? `${vodPlayersOn === 1 ? "1 player gets" : `${vodPlayersOn} players get`} movies and series. Titles play straight from the provider.`
-                : "A TV gets movies and series after these three steps. Titles play straight from the provider."}
-            </p>
+          <section className="card list-card" id="films">
+            <div className="list-card-head">
+              <div>
+                <h2>Movies &amp; series</h2>
+                <p className="meta">
+                  {vodReady
+                    ? `${vodPlayersOn === 1 ? "1 player gets" : `${vodPlayersOn} players get`} movies and series. Titles play straight from the provider.`
+                    : "A TV gets movies and series after these three steps. Titles play straight from the provider."}
+                </p>
+              </div>
+            </div>
             <ol className="vod-steps">
               <li className={source.vodEnabled ? "done" : "now"}>
                 <StepIcon done={source.vodEnabled} />
                 <span className="vod-step-text">
                   <strong>Turn on for this playlist</strong>
-                  {source.vodEnabled ? <Status tone="success" label="On for this playlist" /> : <Status tone="neutral" label="Off" />}
+                  <span className="muted">{source.vodEnabled ? "On for this playlist" : "Off"}</span>
                 </span>
                 <form action={setVodEnabled}>
                   <input type="hidden" name="sourceId" value={id} />
@@ -305,18 +355,15 @@ export default async function SourceDetail({
                 )}
               </li>
             </ol>
-          </div>
-        </>
+          </section>
       )}
 
-      <h2 id="guide">Guide (EPG)</h2>
-      <div className="card">
-        <div className="list-row guide-head" style={{ paddingTop: 0 }}>
+      <section className="card list-card" id="guide">
+        <div className="list-card-head"><h2>Guide feeds</h2></div>
+        <div className="list-row guide-head">
           <span>
-            {guideLog?.status === "OK" && guideStats.visible != null ? (
-              <>
-                <GuideCoverage stats={{ ...guideStats, visible: guideStats.visible }} stacked />
-              </>
+            {guideKnown ? (
+              <GuideCoverage stats={{ ...guideStats, visible: guideStats.visible! }} stacked />
             ) : (
               <span className="muted">Not matched to a guide yet</span>
             )}
@@ -336,17 +383,17 @@ export default async function SourceDetail({
           </form>
         </div>
         <FeedTable feeds={source.epgSources} editing={feed} page={`/admin/sources/${source.id}`} />
-        <form action={addFeed} className="inline" style={{ marginTop: "8px" }}>
+        <form action={addFeed} className="inline feed-add">
           <input type="hidden" name="sourceId" value={id} />
           <input name="name" placeholder="Name (optional)" maxLength={80} aria-label="Feed name" />
           <input name="url" type="url" required placeholder="XMLTV URL (.xml or .xml.gz)" aria-label="XMLTV URL" style={{ flex: 1, minWidth: 260 }} />
           <SubmitButton className="secondary" formAction={previewFeed} pendingText="Starting…" title="See what this feed would add before adding it">Preview</SubmitButton>
           <SubmitButton className="secondary" shared pendingText="Adding…">Add feed</SubmitButton>
         </form>
-        <p className="muted" style={{ margin: "6px 0 0", fontSize: "12px" }}>
+        <p className="list-card-foot">
           This playlist&apos;s feeds are tried first, then the <Link href="/admin/guides">shared feeds</Link>; earlier feeds win.
         </p>
-      </div>
+      </section>
       {(() => {
         const preview = previewState(id);
         return preview ? <FeedPreviewCard preview={preview} /> : null;

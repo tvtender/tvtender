@@ -1,13 +1,14 @@
 "use client";
 
 import { useEffect, useRef } from "react";
-import { Ellipsis } from "lucide-react";
+import { ChevronDown, Ellipsis } from "lucide-react";
 
 /**
  * "⋯" overflow menu. Built on <details> so the items (server-action forms and links) work as plain
  * HTML; this only adds closing on an outside click or Escape. Give items the "menu-item" class.
+ * With `text` it's a button with those words instead of the dots.
  */
-export function Menu({ label, children }: { label: string; children: React.ReactNode }) {
+export function Menu({ label, text, children }: { label: string; text?: string; children: React.ReactNode }) {
   const ref = useRef<HTMLDetailsElement>(null);
   useEffect(() => {
     const close = (e: Event) => {
@@ -24,15 +25,24 @@ export function Menu({ label, children }: { label: string; children: React.React
   }, []);
   return (
     <details className="menu" ref={ref}>
-      <summary className="icon-btn" aria-label={label} title={label}>
-        <Ellipsis size={18} aria-hidden="true" />
-      </summary>
+      {text ? (
+        <summary className="menu-button" aria-label={label}>
+          {text} <ChevronDown size={14} aria-hidden="true" />
+        </summary>
+      ) : (
+        <summary className="icon-btn" aria-label={label} title={label}>
+          <Ellipsis size={18} aria-hidden="true" />
+        </summary>
+      )}
       {/* A chosen item closes the menu (links navigate in place, so it would otherwise stay open). */}
       <div
         className="menu-pop"
         role="menu"
         onClick={(e) => {
-          if ((e.target as HTMLElement).closest("a, button") && ref.current) ref.current.open = false;
+          const item = (e.target as HTMLElement).closest("a, button");
+          // A form with something missing stays open, so the browser can point at the field.
+          if (item instanceof HTMLButtonElement && item.form && !item.form.checkValidity()) return;
+          if (item && ref.current) ref.current.open = false;
         }}
       >
         {children}

@@ -15,16 +15,20 @@ export function CategoryRow({ category: c }: { category: Category }) {
   const [now, setNow] = useOptimistic({ hidden: c.hidden, skipped: c.skipped });
   return (
     <tr className={now.hidden ? "off" : undefined}>
-      <td>{c.name}</td>
-      <td>{c.count.toLocaleString("en-US")}<span className="m-label"> channel{c.count === 1 ? "" : "s"}</span></td>
       <td>
-        {now.skipped ? (
-          <Status tone="neutral" label="Not imported" />
-        ) : now.hidden ? (
-          <Status tone="neutral" label="Hidden" />
-        ) : (
-          <Status tone="success" label="Visible" />
-        )}
+        <span className="cell-name">{c.name}</span>
+        <span className="sub">{c.count.toLocaleString("en-US")} channel{c.count === 1 ? "" : "s"}</span>
+      </td>
+      <td>
+        <span className="as-pill">
+          {now.skipped ? (
+            <Status tone="neutral" label="Not imported" />
+          ) : now.hidden ? (
+            <Status tone="neutral" label="Hidden" />
+          ) : (
+            <Status tone="success" label="Visible" />
+          )}
+        </span>
       </td>
       <td>
         <div className="row-actions">
@@ -36,7 +40,7 @@ export function CategoryRow({ category: c }: { category: Category }) {
               }}
             >
               <input type="hidden" name="id" value={c.id} />
-              <SubmitButton className="link sm" pendingText="" title="Remove its channels and skip it at every sync">
+              <SubmitButton className="link" pendingText="" title="Remove its channels and skip it at every sync">
                 Don&apos;t import
               </SubmitButton>
             </form>
@@ -48,7 +52,7 @@ export function CategoryRow({ category: c }: { category: Category }) {
             }}
           >
             <input type="hidden" name="id" value={c.id} />
-            <SubmitButton className="secondary sm" pendingText="" title={c.skipped ? "Imports its channels with a sync started now" : undefined}>
+            <SubmitButton className="secondary" pendingText="" title={c.skipped ? "Imports its channels with a sync started now" : undefined}>
               {c.hidden ? "Show" : "Hide"}
             </SubmitButton>
           </form>
