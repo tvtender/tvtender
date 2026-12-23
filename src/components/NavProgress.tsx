@@ -34,7 +34,7 @@ export function NavProgress() {
   // The new page is showing: done.
   useEffect(() => setPending(null), [path, query]);
 
-  // On a phone the top bar and a playlist's tabs scroll sideways: bring the current one into view.
+  // On a phone the top bar (not the admin's side menu) and a playlist's tabs scroll sideways: bring the current one into view.
   useEffect(() => {
     for (const row of document.querySelectorAll<HTMLElement>(".topbar nav, .page-tabs")) {
       const tab = row.querySelector<HTMLElement>(".active");

@@ -33,6 +33,11 @@ export async function runChecks({ base: B, provider: PROV, shotsDir: SHOTS, chan
     if (onLinux) return step(name, fn);
     results.push(["SKIP", name, `needs Linux's /proc; this run is on ${process.platform}`]);
   }
+  // On a phone the admin's menu sits behind a button; on a wide screen it's always there.
+  async function openNav(p) {
+    const toggle = p.locator(".menu-toggle");
+    if ((await toggle.isVisible()) && (await toggle.getAttribute("aria-expanded")) !== "true") await toggle.click();
+  }
   const expect = (cond, msg) => { if (!cond) throw new Error(msg); };
   // Server actions update the page after the URL changes: poll instead of reading once.
   // Inside until(), only use the non-waiting readers below. innerText() and friends wait up to
@@ -175,12 +180,13 @@ export async function runChecks({ base: B, provider: PROV, shotsDir: SHOTS, chan
     expect((await page.locator(".first-setup li.open .fs-title").innerText()).startsWith("Add your playlist"), "the playlist step isn't open");
     expect((await page.locator(".first-setup li.open").getByRole("link", { name: "Add playlist" }).count()) === 1, "no Add playlist button");
     expect(!/No alerts/.test(t), "still shows 'No alerts'");
+    await openNav(page);
     const nav = (await page.locator("header nav").innerText()).replace(/\s+/g, " ");
-    expect(nav.includes("EPG") && nav.includes("How to") && !nav.includes("Guides"), `nav is "${nav}"`);
+    expect(nav.includes("Guide") && nav.includes("How to") && !nav.includes("Guides"), `nav is "${nav}"`);
     await shot("01-home-empty");
     return nav;
   });
-  await step("Top bar: a slow page shows the loading bar and underlines its tab at once", async () => {
+  await step("Menu: a slow page shows the loading bar and marks its link at once", async () => {
     // Hold back the People page's data for 2 s, as a busy server would.
     const slow = async (route) => {
       if (route.request().headers()["rsc"]) await new Promise((r) => setTimeout(r, 2000));
@@ -190,9 +196,20 @@ export async function runChecks({ base: B, provider: PROV, shotsDir: SHOTS, chan
     await page.route(/\/admin\/users(\?|$)/, slow);
     try {
       const people = page.locator("header nav a", { hasText: /^People$/ });
+      await openNav(page);
+      if (phone) {
+        await page.screenshot({ path: `${SHOTS}01f-menu-open.png` });
+        // Tapping the page you're on closes the menu too, and so does Escape.
+        await page.locator("header nav a", { hasText: /^Home$/ }).click();
+        await people.waitFor({ state: "hidden", timeout: 5000 });
+        await openNav(page);
+        await page.keyboard.press("Escape");
+        await people.waitFor({ state: "hidden", timeout: 5000 });
+        await openNav(page);
+      }
       await people.click();
       await page.locator(".nav-progress").waitFor({ state: "visible", timeout: 1500 });
-      expect((await people.getAttribute("class"))?.includes("active"), "People not underlined while loading");
+      expect((await people.getAttribute("class"))?.includes("active"), "People not marked while loading");
       expect(new URL(page.url()).pathname === "/admin", "page changed before its data came");
       await page.screenshot({ path: `${SHOTS}01b-nav-loading.png` });
       await page.waitForURL((u) => new URL(u).pathname === "/admin/users");
@@ -201,10 +218,11 @@ export async function runChecks({ base: B, provider: PROV, shotsDir: SHOTS, chan
       await page.unroute(/\/admin\/users(\?|$)/, slow);
     }
     // A fast page doesn't flash it: the bar waits 150 ms before showing.
+    await openNav(page);
     await page.locator("header nav a", { hasText: /^Home$/ }).click();
     await page.waitForURL((u) => new URL(u).pathname === "/admin");
     expect((await page.locator(".nav-progress").count()) === 0, "bar still there after the page came");
-    return "bar while People loaded, tab underlined at once, gone when the page came";
+    return "bar while People loaded, link marked at once, gone when the page came";
   });
 
   // ---------- Playlists ----------
@@ -415,7 +433,7 @@ export async function runChecks({ base: B, provider: PROV, shotsDir: SHOTS, chan
   });
   await step("EPG page", async () => {
     const r = await page.goto(`${B}/admin/guides`);
-    expect(r.status() === 200 && (await page.locator("h1").innerText()) === "EPG", "EPG title");
+    expect(r.status() === 200 && (await page.locator("h1").innerText()) === "Guide", "Guide title");
     return "ok";
   });
 
@@ -2047,7 +2065,7 @@ export async function runChecks({ base: B, provider: PROV, shotsDir: SHOTS, chan
       await card.waitFor({ timeout: 15000 });
       const t = await card.innerText();
       expect(/Refreshing the guide/.test(t) && /Download feeds/.test(t) && /\d+%/.test(t), `card: ${t}`);
-      expect((await page.locator(".topbar .nav-busy").count()) === 1, "no spinner on the EPG menu link");
+      expect((await page.locator(".sidebar .nav-busy").count()) === 1, "no spinner on the Guide menu link");
       await shot("10a-epg-refreshing");
     } finally {
       await fetch(`${PROV}/__slowguide?ms=0`);
@@ -2424,6 +2442,7 @@ export async function runChecks({ base: B, provider: PROV, shotsDir: SHOTS, chan
   });
   await step("Sign out", async () => {
     await page.goto(`${B}/admin`);
+    await openNav(page);
     await Promise.all([page.waitForURL(/\/login/), page.click('header button:has-text("Sign out")')]);
     return "ok";
   });

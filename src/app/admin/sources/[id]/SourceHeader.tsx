@@ -50,7 +50,7 @@ const NOTICES: Record<string, string> = {
   movedClaimed: "Playlist given to them and the player moved to it. Its username and password are unchanged; the app picks up the new channel list when it next reloads it, and channel numbers may change.",
   epg: "Guide feed added. Click the refresh button (↻) next to the guide count to load it.",
   epgedit: "Feed saved. A new time shift is applied at the next guide refresh (within a few minutes).",
-  guide: "Guide refresh started. It takes a few minutes; see progress under EPG.",
+  guide: "Guide refresh started. It takes a few minutes; see progress under Guide in the menu.",
   vodOn: "Movies & series are on for this playlist. Next: show the categories you want, then turn them on for the players (steps 2 and 3 below).",
   vodAll: "Movies & series are on for every player on this playlist.",
   vodOff: "Movies & series are off for this playlist. No player sees them now.",
