@@ -275,11 +275,22 @@ async function guideHealth(now: number, sources: { id: string; name: string; own
 }
 
 let running: Promise<number> | null = null;
+let again: Promise<number> | null = null;
 
 /** Opens new alerts, refreshes ongoing ones and resolves those that cleared. Returns the open count. */
-export function evaluateAlerts(now = Date.now()): Promise<number> {
-  // The scheduler and "Check now" never evaluate at the same time (that could open duplicates).
-  running ??= evaluate(now).finally(() => {
+export function evaluateAlerts(): Promise<number> {
+  // Never two at the same time (that could open duplicates). A check that's under way may have read its data before
+  // the news this call is about, so it's followed by one more, shared by everyone who asked in the meantime.
+  if (running) {
+    again ??= running
+      .catch(() => 0)
+      .then(() => {
+        again = null;
+        return evaluateAlerts();
+      });
+    return again;
+  }
+  running = evaluate(Date.now()).finally(() => {
     running = null;
   });
   return running;
