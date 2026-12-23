@@ -17,7 +17,20 @@ a channel they get a redirect and stream straight from the provider. A Raspberry
 
 **[Watch the 1-minute demo](https://tvtender.app/#demo)**
 
-![Admin home: everyone's TVs at a glance](site/img/admin-home.webp)
+![Home: which TVs are online, whether every playlist works, guide coverage and open alerts](site/img/admin-home.webp)
+
+<details>
+<summary><strong>More screenshots</strong></summary>
+
+**People:** every TV has its own tile, with its playlist, channels, setup link and login.
+
+![People: each person's TVs as tiles](site/img/admin-people.webp)
+
+**Guide:** how many channels have a guide, for each playlist.
+
+![Guide: coverage by playlist](site/img/admin-guide.webp)
+
+</details>
 
 > [!IMPORTANT]
 > **TV Tender does not host, provide, sell or link to any IPTV service, channels, streams or content.**
@@ -105,8 +118,8 @@ home network to the installer: use `SERVER=vps` there.
 
 ### First steps in the app
 
-1. **Admin → People**, **+ Add a person**: add the people who will watch. "Managed" people need only a name
-   and never use the website; you run everything for them.
+1. **Admin → People**, **+ Add a person**: add the people who will watch. With *Watches TV only* they
+   need only a name and never use the website; you run everything for them.
 2. **Admin → Playlists**, **+ Add playlist**: choose **Xtream Codes** or **M3U playlist** and who it
    **Belongs to**. The login is tested and the first channel sync starts (large providers take a minute or two).
    - An M3U link of the form `get.php?username=…&password=…` is added as Xtream Codes when that login works,
@@ -116,7 +129,8 @@ home network to the installer: use `SERVER=vps` there.
 4. **Admin → Guide**: add free guide feeds from the presets if the provider's guide is incomplete. After the
    refresh, the playlist's **Guide** tab lists channels still without a guide.
 5. Back in the person's card, **+ New player** for each TV. In the TV app choose **Xtream Codes**
-   (Smarters: "Login with Xtream Codes API") and enter the server address, username and password shown.
+   (Smarters: "Login with Xtream Codes API") and enter the server address, username and password shown
+   (later: **Show login** on that TV's tile).
    Someone else at the TV? **Create setup link** makes a page for their phone (link or QR code) with the steps and
    everything to type in. It works like the login itself, until the TV connects or for 7 days.
 
@@ -142,7 +156,7 @@ makes one before every update, and `~/tvtender/backup.sh` makes one any time. Th
 Installed before 0.9.8? Run the installer again to get the nightly backups. If you had added `backup.sh` to your
 crontab, you can take that line out.
 
-Admin → Settings shows the last backup, and an alert tells you when there's been none for 3 days (Settings → Alerts).
+Admin → Settings → About shows the last backup, and an alert tells you when there's been none for 3 days (Settings → Alerts).
 
 They protect against mistakes and bad updates, not against the disk failing. Copy the backups to another machine too, and **keep a copy of `.env` separately** (a password manager is
 ideal). Provider logins in the database are encrypted with `APP_SECRET` from `.env`: a backup restored
@@ -220,7 +234,7 @@ all with comments.
 
 - **People-first admin.** The admin works with three things: **people**, their **playlists** (subscriptions)
   and their **players** (one login per TV app). Admin → Home shows whether everyone is OK; Admin → People has a
-  card per person with their playlists and players. Switch a player to another playlist from a dropdown and it
+  card per person with their playlists, and a tile for each of their TVs. Switch a player to another playlist from a dropdown and it
   keeps its login, so nothing changes on the TV. Several players can share one playlist.
 - **Managed people** need only a name and have no website login: the admin runs their playlists and players.
   People who can sign in see their players on their Account page and can rename their own playlists.

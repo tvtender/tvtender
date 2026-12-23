@@ -1334,7 +1334,7 @@ export async function runChecks({ base: B, provider: PROV, shotsDir: SHOTS, chan
     await until(async () => /Loaded 5 channels from backup\.m3u/.test(await noticeNow()), `not loaded: ${await notice()}`);
     expect((await page.locator(".cl-heading-name").inputValue()) === "Sports", "heading not restored");
     // The file holds exactly the saved list, so there is nothing new to save.
-    expect(/All changes saved/.test(await page.locator(".cl-save-state").innerText()), "loaded list differs from the saved one");
+    expect(/All saved/.test(await page.locator(".cl-save-state").innerText()), "loaded list differs from the saved one");
     expect(await page.getByRole("button", { name: "Save", exact: true }).isDisabled(), "Save enabled with nothing to save");
     const again = await (await admin.request.get(`${B}/player_api.php?${q}&action=get_live_streams`)).json();
     expect(again.map((s) => `${s.num}:${s.name}:${s.category_id}`).join("|") === got, "loaded list differs");
