@@ -3,6 +3,8 @@ import { CalendarDays, CirclePause, Clock, ListVideo, Tv, Users } from "lucide-r
 import { Dot, Status } from "@/components/Status";
 import { TaskSearch } from "@/components/TaskSearch";
 import { requireAdmin } from "@/lib/auth";
+import { DOWNLOADER_CODE } from "@/lib/player-app";
+import { CODE_DAYS, tvAppsOn } from "@/lib/tv-apps";
 
 export const metadata = { title: "How to" };
 
@@ -35,6 +37,7 @@ function Step({ n, title, children }: { n: number; title: string; children: Reac
 
 export default async function HelpPage() {
   await requireAdmin();
+  const tvApps = await tvAppsOn();
   return (
     <>
       <div className="page-head">
@@ -100,6 +103,26 @@ export default async function HelpPage() {
 
         <section className="card list-card">
           <div className="list-card-head"><h2>Setting up the TV app</h2></div>
+          {tvApps && (
+            <>
+              <h3 className="steps-sub">With TV Tender Player <span>Android TV and Google TV</span></h3>
+              <Steps>
+                <Step n={1} title="Install TV Tender Player">
+                  On the TV, install the app <em>Downloader</em> from the app store and enter <em>{DOWNLOADER_CODE}</em> in it.
+                </Step>
+                <Step n={2} title="Create a setup code">
+                  On <Link href="/admin/users">People</Link>, click <em>Show login</em> on that TV&apos;s tile, then{" "}
+                  <em>Create setup code</em>. It works once, for {CODE_DAYS} days.
+                </Step>
+                <Step n={3} title="Pick the server and type the code">
+                  Open the app on the TV and pick the server it found, or type the server address shown with the code. There&apos;s
+                  no username or password to enter.
+                </Step>
+                <Step n={4} title="Channels and the guide load">You shouldn&apos;t need to touch this TV again.</Step>
+              </Steps>
+              <h3 className="steps-sub">With another app</h3>
+            </>
+          )}
           <Steps>
             <Step n={1} title="Install TiviMate or IPTV Smarters">
               TiviMate for Android TV, Fire TV and Google TV; IPTV Smarters for most other devices.
@@ -116,6 +139,12 @@ export default async function HelpPage() {
             link on a phone and gets these steps with everything to type in. It stops working once the TV connects, or after 7
             days. Apps without an Xtream option can use the M3U and EPG links.
           </p>
+          {!tvApps && (
+            <p className="list-card-foot">
+              Android TV or Google TV? Our own app, TV Tender Player, needs only a short code instead of a login. Turn on{" "}
+              <Link href="/admin/settings#apps">TV Tender apps</Link> and its steps show here.
+            </p>
+          )}
         </section>
       </div>
 

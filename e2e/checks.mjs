@@ -1237,6 +1237,10 @@ export async function runChecks({ base: B, provider: PROV, shotsDir: SHOTS, chan
     await saveApps(true, "appsOn");
     await page.locator("#apps").scrollIntoViewIfNeeded();
     await shot("10e-settings-apps");
+    // How to has the app's own steps now.
+    await page.goto(`${B}/admin/help`);
+    expect(/With TV Tender Player/.test(await text()) && /6976989/.test(await text()) && /With another app/.test(await text()), "How to: no TV Tender Player steps while on");
+    await shot("07b-help-tv-tender-apps");
     const h = await health();
     expect(h.app === "tvtender" && h.version, `health: ${JSON.stringify(h)}`);
 
@@ -2308,6 +2312,7 @@ export async function runChecks({ base: B, provider: PROV, shotsDir: SHOTS, chan
     await page.goto(`${B}/admin/help`);
     await page.locator("summary", { hasText: "Remove someone" }).click();
     expect((await text()).includes("Delete person"), "help text missing");
+    expect((await text()).includes("Turn on TV Tender apps") && !(await text()).includes("Create a setup code"), "How to: TV Tender Player steps shown while off");
     await shot("07-help");
     const tasks = page.locator("details.task:visible");
     const all = await tasks.count();
