@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { CalendarDays, CirclePause, Clock, ListVideo, Tv, Users } from "lucide-react";
 import { Dot, Status } from "@/components/Status";
+import { TaskSearch } from "@/components/TaskSearch";
 import { requireAdmin } from "@/lib/auth";
 
 export const metadata = { title: "How to" };
@@ -16,101 +17,114 @@ function Task({ title, children }: { title: string; children: React.ReactNode })
   );
 }
 
+function Steps({ children }: { children: React.ReactNode }) {
+  return <ol className="num-steps">{children}</ol>;
+}
+
+function Step({ n, title, children }: { n: number; title: string; children: React.ReactNode }) {
+  return (
+    <li>
+      <span className="step-num" aria-hidden="true">{n}</span>
+      <div>
+        <h3>{title}</h3>
+        <p>{children}</p>
+      </div>
+    </li>
+  );
+}
+
 export default async function HelpPage() {
   await requireAdmin();
   return (
     <>
       <div className="page-head">
-        <h1>How to</h1>
-        <span className="meta">Get someone watching, and keep them watching without touching their TV</span>
+        <div className="page-title">
+          <h1>How to</h1>
+          <p>Get someone watching, and keep them watching without touching their TV</p>
+        </div>
       </div>
 
-      <div className="card help-three">
-        <div>
-          <h3 className="help-h3"><Users size={16} aria-hidden="true" /> People</h3>
+      <div className="help-three">
+        <div className="card">
+          <h2><Users size={18} aria-hidden="true" /> People</h2>
           <p>
             Who watches, e.g. Mom. Most never use this website: add them as <strong>Watches TV only</strong> and you do
             everything for them.
           </p>
         </div>
-        <div>
-          <h3 className="help-h3"><ListVideo size={16} aria-hidden="true" /> Playlists</h3>
+        <div className="card">
+          <h2><ListVideo size={18} aria-hidden="true" /> Playlists</h2>
           <p>
             A provider subscription (Xtream Codes login or M3U link): channels, guide, expiry date. It can sit{" "}
             <strong>unassigned</strong> until you give it to someone.
           </p>
         </div>
-        <div>
-          <h3 className="help-h3"><Tv size={16} aria-hidden="true" /> Players</h3>
+        <div className="card">
+          <h2><Tv size={18} aria-hidden="true" /> Players</h2>
           <p>
             One login per TV app, made here. The TV only knows this login, so you can change the playlist behind it
             without touching the TV.
           </p>
         </div>
       </div>
-      <p className="hint">A person owns playlists; each of their TVs gets a player, which uses one of their playlists.</p>
 
-      <h2>Getting someone watching</h2>
-      <div className="card">
-        <ol style={ol}>
-          <li>
-            <strong>Add the playlist.</strong> On <Link href="/admin/sources">Playlists</Link>, click{" "}
-            <em>+ Add playlist</em>: choose Xtream Codes and enter the server, username and password, or paste the
-            provider&apos;s M3U link (a <code>get.php?username=…&amp;password=…</code> link is fine). Leave{" "}
-            <em>Belongs to</em> as &quot;Nobody yet&quot; if you haven&apos;t decided. The login is tested and the channels
-            load in a minute or two. Several links to try? <Link href="/admin/sources/scan">Test a list of links</Link> first.
-          </li>
-          <li>
-            <strong>Trim the channels</strong> (recommended). On the playlist&apos;s page, click <em>Choose</em> under{" "}
-            <em>Visible</em>, tick the countries they watch and click <em>Apply</em>: 50,000 channels become a few hundred,
-            much easier with a remote.
-          </li>
-          <li>
-            <strong>Add the person.</strong> On <Link href="/admin/users">People</Link>, click <em>+ Add a person</em> and
-            type a name next to <em>Watches TV only</em>.
-          </li>
-          <li>
-            <strong>Add a player for each TV.</strong> In their card, click <em>+ New player</em> next to{" "}
-            <em>Players</em>, type a name like &quot;Living room&quot;, pick the playlist and click <em>Add player</em>. A playlist picked from{" "}
-            <em>Unassigned</em> becomes theirs. The server, username and password show right away.
-          </li>
-          <li>
-            <strong>Set up the TV app</strong> (below). When it connects, the person&apos;s dot turns green on Home.
-          </li>
-        </ol>
+      <div className="home-lists pair">
+        <section className="card list-card">
+          <div className="list-card-head"><h2>Getting someone watching</h2></div>
+          <Steps>
+            <Step n={1} title="Add the playlist">
+              On <Link href="/admin/sources">Playlists</Link>, click <em>+ Add playlist</em>: choose Xtream Codes and enter the
+              server, username and password, or paste the provider&apos;s M3U link (a{" "}
+              <code>get.php?username=…&amp;password=…</code> link is fine). Leave <em>Belongs to</em> as &quot;Nobody yet&quot; if
+              you haven&apos;t decided. The login is tested and the channels load in a minute or two. Several links to try?{" "}
+              <Link href="/admin/sources/scan">Test a list of links</Link> first.
+            </Step>
+            <Step n={2} title="Trim the channels">
+              On the playlist&apos;s <em>Categories</em> tab, tick the countries they watch and click <em>Apply</em>: 50,000
+              channels become a few hundred, much easier with a remote.
+            </Step>
+            <Step n={3} title="Add the person">
+              On <Link href="/admin/users">People</Link>, click <em>+ Add a person</em> and type a name next to{" "}
+              <em>Watches TV only</em>.
+            </Step>
+            <Step n={4} title="Add a player for each TV">
+              In their card, click <em>+ New player</em>, type a name like &quot;Living room&quot;, pick the playlist and click{" "}
+              <em>Add player</em>. A playlist picked from <em>Unassigned</em> becomes theirs. The server, username and password
+              show right away.
+            </Step>
+            <Step n={5} title="Set up the TV app">
+              The other list on this page. When it connects, the TV shows as online on <Link href="/admin">Home</Link>.
+            </Step>
+          </Steps>
+        </section>
+
+        <section className="card list-card">
+          <div className="list-card-head"><h2>Setting up the TV app</h2></div>
+          <Steps>
+            <Step n={1} title="Install TiviMate or IPTV Smarters">
+              TiviMate for Android TV, Fire TV and Google TV; IPTV Smarters for most other devices.
+            </Step>
+            <Step n={2} title="Choose Xtream Codes">In Smarters: &quot;Login with Xtream Codes API&quot;.</Step>
+            <Step n={3} title="Enter the server, username and password">
+              Click <em>Show login</em> on that TV&apos;s tile on People. They&apos;re lowercase letters and numbers, easy to type
+              with a remote.
+            </Step>
+            <Step n={4} title="Channels and the guide load">You shouldn&apos;t need to touch this TV again.</Step>
+          </Steps>
+          <p className="list-card-foot">
+            Not at the TV yourself? Click <em>Create setup link</em> on its tile: whoever is there scans the code or opens the
+            link on a phone and gets these steps with everything to type in. It stops working once the TV connects, or after 7
+            days. Apps without an Xtream option can use the M3U and EPG links.
+          </p>
+        </section>
       </div>
 
-      <h2>Setting up the TV app</h2>
-      <div className="card">
-        <ol style={ol}>
-          <li>
-            Install <strong>TiviMate</strong> (Android TV, Fire TV, Google TV) or <strong>IPTV Smarters</strong> (most other
-            devices).
-          </li>
-          <li>
-            Choose <strong>Xtream Codes</strong> (Smarters: &quot;Login with Xtream Codes API&quot;).
-          </li>
-          <li>
-            Enter the <strong>server</strong>, <strong>username</strong> and <strong>password</strong> shown under the
-            player on People (the arrow at the end of its row opens them). They&apos;re lowercase letters and numbers, easy
-            to type with a remote.
-          </li>
-          <li>Channels and the guide load. You shouldn&apos;t need to touch this TV again.</li>
-        </ol>
-        <p className="hint">
-          Not at the TV yourself? Under the same details, click <em>Create setup link</em>: whoever is there scans the code or
-          opens the link on a phone and gets these steps with everything to type in. It stops working once the TV
-          connects, or after 7 days. Apps without an Xtream option can use the M3U and EPG links.
-        </p>
-      </div>
-
-      <h2>Everyday tasks</h2>
-      <div className="card tasks">
+      <TaskSearch title="Everyday tasks">
         <Task title="Switch someone to a different provider or playlist">
           <ol style={ol}>
             <li>Add the new playlist if it isn&apos;t here yet (it can stay unassigned).</li>
             <li>
-              Pick it in each player&apos;s playlist dropdown in their card. It saves straight away, and a playlist picked
+              Pick it under <em>Playlist</em> on each of their TVs&apos; tiles. It saves straight away, and a playlist picked
               from <em>Unassigned</em> becomes theirs. Your EPG fixes, logo choices and hidden channels and categories come
               along, matched by channel name. Switch before you delete the old playlist.
             </li>
@@ -143,7 +157,7 @@ export default async function HelpPage() {
             <li>
               On the playlist&apos;s page, click <em>Test connection</em>. A login error usually means the subscription
               expired or the provider changed it; a timeout usually means the provider is down (wait, or add a backup
-              server address under <em>Edit</em>).
+              server address on its <em>Settings</em> tab).
             </li>
             <li>If one player is red but its playlist is fine, that TV is probably off, unplugged or offline.</li>
           </ol>
@@ -151,8 +165,9 @@ export default async function HelpPage() {
         <Task title="A subscription is renewed or about to expire">
           <p>
             Xtream playlists pick up the new expiry date by themselves (checked hourly). Playlists turn amber, and you get
-            an alert, a set number of days before the end: change it under <Link href="/admin/alerts">Alerts</Link>.
-            New login details from the provider go under <em>Edit</em> on the playlist&apos;s page; the players don&apos;t
+            an alert, a set number of days before the end: change it under{" "}
+            <Link href="/admin/settings#alerts">Settings → Alerts</Link>.
+            New login details from the provider go on the playlist&apos;s <em>Settings</em> tab; the players don&apos;t
             change.
           </p>
         </Task>
@@ -170,10 +185,9 @@ export default async function HelpPage() {
         </Task>
         <Task title="Hide adult or other unwanted channels">
           <p>
-            On the playlist&apos;s <em>Categories</em> page (<em>Choose</em> on its page), type keywords such as{" "}
-            <code>ADULT, XXX</code> under <em>Fine-tune by keyword</em>, click <em>Search</em>, then{" "}
-            <em>Hide matching</em>. Then click <em>Hide them</em> next to &quot;New categories start visible&quot;, so categories the provider adds later
-            stay hidden too.
+            On the playlist&apos;s <em>Categories</em> tab, search for keywords such as <code>ADULT, XXX</code>, then choose{" "}
+            <em>Hide matching</em> under <em>Change all matching</em>. Set <em>New categories</em> to &quot;start hidden&quot;, so
+            categories the provider adds later stay hidden too.
           </p>
           <p>
             For a single channel, open the playlist&apos;s <em>Guide</em> tab, find it under <em>All</em> and choose{" "}
@@ -188,8 +202,8 @@ export default async function HelpPage() {
         </Task>
         <Task title="A channel has no logo or the wrong one">
           <p>
-            On the playlist&apos;s page, open the <em>Logos</em> tab. Click another logo to use it, or paste an image link
-            and click <em>Set</em>. Logos are only linked, never stored on this server.
+            On the playlist&apos;s page, open the <em>Logos</em> tab. Click another logo to use it, or paste an image link in
+            the channel&apos;s <em>⋯</em> menu and click <em>Set</em>. Logos are only linked, never stored on this server.
           </p>
         </Task>
         <Task title="Remove someone">
@@ -205,11 +219,11 @@ export default async function HelpPage() {
             their players and how their subscription is doing.
           </p>
         </Task>
-      </div>
+      </TaskSearch>
 
-      <h2>Good to know</h2>
-      <div className="card">
-        <ul style={{ ...ol, listStyle: "disc" }}>
+      <section className="card list-card">
+        <div className="list-card-head"><h2>Good to know</h2></div>
+        <ul className="know-list">
           <li>Video never passes through this server: each TV streams straight from the provider.</li>
           <li>
             The provider&apos;s &quot;streams at once&quot; limit counts every TV on that playlist, so two TVs on a one-stream
@@ -229,7 +243,7 @@ export default async function HelpPage() {
           <span><Dot tone="error" label="red" /> needs attention</span>
           <span><Dot tone="neutral" hollow label="hollow" /> never connected</span>
         </div>
-      </div>
+      </section>
     </>
   );
 }

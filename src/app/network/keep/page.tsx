@@ -22,7 +22,7 @@ export default async function KeepNetworkPage({ searchParams }: { searchParams: 
 
   return (
     <main className="center-page">
-      <div className="center-brand"><Brand height={30} /></div>
+      <div className="center-brand"><Brand height={38} /></div>
       <div className="card setup-card">
         {waiting ? (
           <>

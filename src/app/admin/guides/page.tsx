@@ -16,6 +16,9 @@ import { FeedPreviewCard } from "@/components/FeedPreview";
 import { SubmitButton } from "@/components/SubmitButton";
 import { duration, GuideProgress } from "@/components/GuideProgress";
 
+const n = (x: number) => x.toLocaleString("en-US");
+const percent = (s: { matched: number; visible: number }) => Math.round((s.matched / Math.max(s.visible, 1)) * 100);
+
 export const metadata = { title: "Guide" };
 
 export default async function GuidesPage({ searchParams }: { searchParams: Promise<{ ok?: string; error?: string; feed?: string }> }) {
@@ -37,30 +40,35 @@ export default async function GuidesPage({ searchParams }: { searchParams: Promi
     }),
   ]);
   const sharedUrls = new Set(shared.map((s) => s.url));
+  const all = sumStats(sources.map((s) => s.syncLogs[0]).filter((l) => l?.status === "OK").map((l) => (l!.stats ?? {}) as GuideStats).filter((s) => s.visible != null));
   const presets = GUIDE_PRESETS.filter((p) => !sharedUrls.has(p.url));
 
   return (
     <>
       {status.running && <AutoRefresh seconds={4} />}
       <div className="page-head">
-        <h1>Guide</h1>
-        {!status.running && (
-          <span className="muted" style={{ fontSize: "13px" }}>
-            Last refresh {status.lastRunAt ? timeAgo(status.lastRunAt) : "not since the app started"}
-            {status.lastRun && <> · took {duration(status.lastRun.tookMs)}</>} · every 12 hours
-          </span>
-        )}
+        <div className="page-title">
+          <h1>Guide</h1>
+          <p>
+            {status.running ? (
+              "Refreshing now"
+            ) : (
+              <>
+                {status.lastRunAt ? `Last refresh ${timeAgo(status.lastRunAt)}` : "Not refreshed since the app started"}
+                {status.lastRun && <> · took {duration(status.lastRun.tookMs)}</>}
+              </>
+            )}{" "}
+            · refreshes every 12 hours
+          </p>
+        </div>
         <span className="spacer" />
         <form action={refreshGuideNow}>
           <input type="hidden" name="back" value="/admin/guides" />
-          <SubmitButton className="secondary" disabled={status.running} pendingText="Starting…">
+          <SubmitButton disabled={status.running} pendingText="Starting…">
             <RefreshCw size={14} aria-hidden="true" /> {status.running ? "Refreshing…" : "Refresh now"}
           </SubmitButton>
         </form>
       </div>
-      <p className="muted" style={{ marginTop: 0 }}>
-        Feeds are matched to channels by guide id, name and call sign; each player gets one guide for its own channel list.
-      </p>
       {status.step && <GuideProgress step={status.step} />}
       {!status.running && status.lastRun && status.lastRunAt && Date.now() - status.lastRunAt.getTime() < 10 * 60_000 && (
         status.lastRun.failed.length ? (
@@ -80,61 +88,77 @@ export default async function GuidesPage({ searchParams }: { searchParams: Promi
       {error === "previewbusy" && <MessageBar tone="warning">Another feed preview is still running. Try again when it&apos;s done.</MessageBar>}
       {error === "previewrefreshing" && <MessageBar tone="warning">The guide is refreshing. Preview the feed when it&apos;s done.</MessageBar>}
 
-      <h2>Matching per playlist</h2>
-      {(() => {
-        const ok = sources.map((s) => s.syncLogs[0]).filter((l) => l?.status === "OK").map((l) => (l!.stats ?? {}) as GuideStats).filter((s) => s.visible != null);
-        if (ok.length < 2) return null;
-        const all = sumStats(ok);
-        return (
-          <p className="coverage-total">
-            All playlists: <GuideCoverage stats={all} />
-          </p>
-        );
-      })()}
-      <div className="card">
+      {all.visible > 0 && (
+        <div className="stat-tiles">
+          <div className="stat-tile">
+            <span className="stat-label">Channels with a guide</span>
+            <span className="stat-value">{percent(all)}%</span>
+            <span className="stat-note">{n(all.matched)} of {n(all.visible)} visible channels</span>
+          </div>
+          <div className="stat-tile">
+            <span className="stat-label">From providers</span>
+            <span className="stat-value">{all.fromProvider == null ? "–" : n(all.fromProvider)}</span>
+            <span className="stat-note">Matched to the provider&apos;s own guide</span>
+          </div>
+          <div className="stat-tile">
+            <span className="stat-label">From other feeds</span>
+            <span className="stat-value">{all.fromPublic == null ? "–" : n(all.fromPublic)}</span>
+            <span className="stat-note">Your own and shared feeds fill the gaps</span>
+          </div>
+          <div className="stat-tile">
+            <span className="stat-label">Name or event shown</span>
+            <span className="stat-value">{all.built == null ? "–" : n(all.built)}</span>
+            <span className="stat-note">Channels with no real guide</span>
+          </div>
+        </div>
+      )}
+
+      <section className="card list-card">
+        <div className="list-card-head"><h2>Coverage by playlist</h2></div>
         {sources.length === 0 && <p className="empty">No playlists yet.</p>}
         {sources.map((s) => {
           const log = s.syncLogs[0];
-          const stats = (log?.stats ?? {}) as GuideStats;
+          const raw = (log?.stats ?? {}) as GuideStats;
+          const stats = log?.status === "OK" && raw.visible != null ? { ...raw, visible: raw.visible, matched: raw.matched ?? 0 } : null;
           return (
-            <div key={s.id} className="list-row match-row">
-              {log?.status === "OK" && stats.visible != null ? (
-                <Status tone="success" label="Matched" iconOnly />
-              ) : log?.status === "ERROR" ? (
-                <Status tone="error" label="Matching failed" iconOnly />
-              ) : (
-                <Status tone="neutral" label="Not matched yet" iconOnly />
+            <div key={s.id} className="home-row match-row">
+              <div className="home-row-main">
+                <span className="home-row-name">
+                  <Link href={`/admin/sources/${s.id}#guide`} className="row-name">{s.name}</Link>
+                  {s.guideRequestedAt && <Status tone="info" icon={Clock} label="Update queued" title="Players get the new guide within about 15 minutes" />}
+                </span>
+                {log?.status === "ERROR" ? (
+                  <span className="match-detail error">Matching failed: {log.message}</span>
+                ) : !stats ? (
+                  <span className="match-detail muted">Not matched yet</span>
+                ) : hasBreakdown(stats) ? (
+                  <span className="match-detail muted"><GuideCoverage stats={stats} part="detail" /></span>
+                ) : null}
+              </div>
+              {stats && (
+                <div className="match-bar">
+                  <span>{n(stats.matched)} of {n(stats.visible)} channels</span>
+                  <span>{percent(stats)}%</span>
+                  <span className="stat-bar" aria-hidden="true"><i style={{ width: `${percent(stats)}%` }} /></span>
+                </div>
               )}
-              <Link href={`/admin/sources/${s.id}#guide`} className="row-name">{s.name}</Link>
-              {log?.status === "OK" && stats.visible != null ? (
-                <span className="match-pct"><GuideCoverage stats={{ ...stats, visible: stats.visible }} compact part="total" /></span>
-              ) : log?.status !== "ERROR" ? (
-                <span className="match-pct muted">not matched yet</span>
-              ) : null}
-              {s.guideRequestedAt && <span className="match-queued"><Status tone="info" icon={Clock} label="Update queued" title="Players get the new guide within about 15 minutes" /></span>}
-              <span className="spacer" />
-              <Link href={`/admin/sources/${s.id}/guide`} style={{ fontSize: "13px" }}>Review matches →</Link>
-              {log?.status === "OK" && stats.visible != null && hasBreakdown(stats) ? (
-                <span className="match-detail"><GuideCoverage stats={{ ...stats, visible: stats.visible }} part="detail" /></span>
-              ) : log?.status === "ERROR" ? (
-                <span className="match-detail error">{log.message}</span>
-              ) : null}
+              <Link href={`/admin/sources/${s.id}/guide`} className="button-link secondary">Review matches</Link>
             </div>
           );
         })}
-      </div>
+      </section>
 
-      <h2 id="guide">Shared feeds</h2>
-      <div className="card">
+      <section className="card list-card" id="guide">
+        <div className="list-card-head"><h2>Shared feeds</h2></div>
         <FeedTable feeds={shared} editing={feed} page="/admin/guides" />
-        <form action={addFeed} className="inline">
+        <form action={addFeed} className="inline feed-add">
           <input name="name" placeholder="Name (optional)" maxLength={80} aria-label="Feed name" />
           <input name="url" type="url" required placeholder="XMLTV URL (.xml or .xml.gz)" aria-label="XMLTV URL" style={{ flex: 1, minWidth: 260 }} />
           <SubmitButton className="secondary" formAction={previewFeed} pendingText="Starting…" title="See what this feed would add before adding it">Preview</SubmitButton>
           <SubmitButton className="secondary" shared pendingText="Adding…">Add feed</SubmitButton>
         </form>
         {presets.length > 0 && (
-          <form action={addFeed} className="inline presets">
+          <form action={addFeed} className="inline feed-add">
             <select name="preset" required aria-label="Free feed" defaultValue="" style={{ flex: 1, minWidth: 220 }}>
               <option value="" disabled>Or pick a free feed…</option>
               {presets.map((p) => (
@@ -145,10 +169,11 @@ export default async function GuidesPage({ searchParams }: { searchParams: Promi
             <SubmitButton className="secondary" shared pendingText="Adding…">Add free feed</SubmitButton>
           </form>
         )}
-        <p className="muted" style={{ margin: "6px 0 0", fontSize: "12px" }}>
-          Used by every playlist after its own feeds (set on each playlist&apos;s page); earlier feeds win.
+        <p className="list-card-foot">
+          Every playlist uses the shared feeds after its own (set on the playlist&apos;s page). Earlier feeds win. Channels are
+          matched by guide id, name and call sign, and each player gets one guide for its own channel list.
         </p>
-      </div>
+      </section>
       {preview && <FeedPreviewCard preview={preview} />}
     </>
   );

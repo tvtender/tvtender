@@ -4,7 +4,7 @@ import { CircleAlert, CircleCheck, Clock, DatabaseBackup, MonitorX, Moon, Server
 import { timeAgo } from "@/lib/status";
 import type { Tone } from "./Status";
 
-export const ALERT_LOOK: Record<Alert["kind"], { tone: Tone; icon: LucideIcon }> = {
+const ALERT_LOOK: Record<Alert["kind"], { tone: Tone; icon: LucideIcon }> = {
   SOURCE_ERROR: { tone: "error", icon: CircleAlert },
   GUIDE_FAILING: { tone: "warning", icon: Tv },
   EXPIRING: { tone: "warning", icon: Clock },
@@ -17,8 +17,24 @@ export const ALERT_LOOK: Record<Alert["kind"], { tone: Tone; icon: LucideIcon }>
   BACKUP_OLD: { tone: "warning", icon: DatabaseBackup },
 };
 
-/** Alerts as compact message bars; resolved ones show when they cleared. */
-export function AlertList({ alerts }: { alerts: Alert[] }) {
+/** What the button of an alert opens, from its link. */
+function openLabel(href: string) {
+  if (href.startsWith("/admin/sources")) return "Open playlist";
+  if (href.startsWith("/admin/users")) return "Open People";
+  if (href.startsWith("/admin/guides")) return "Open Guide";
+  if (href.startsWith("/admin/settings/network")) return "Open Network";
+  return "Open Settings";
+}
+
+/** "20 minutes", "1 hour", "3 days" */
+function lasted(ms: number) {
+  const min = Math.max(1, Math.round(ms / 60_000));
+  const [n, unit] = min < 60 ? [min, "minute"] : min < 48 * 60 ? [Math.round(min / 60), "hour"] : [Math.round(min / 1440), "day"];
+  return `${n} ${unit}${n === 1 ? "" : "s"}`;
+}
+
+/** Alerts as rows in a card. With `buttons`, each open one gets a button to where it's fixed (the Alerts page). */
+export function AlertList({ alerts, buttons = false }: { alerts: Alert[]; buttons?: boolean }) {
   return (
     <ul className="alert-list">
       {alerts.map((a) => {
@@ -28,13 +44,16 @@ export function AlertList({ alerts }: { alerts: Alert[] }) {
             <Icon className="msgbar-icon" size={16} strokeWidth={2} aria-hidden="true" />
             <div className="msgbar-body">
               <strong>{a.href ? <Link href={a.href}>{a.title}</Link> : a.title}</strong>
-              {a.detail && <span>{a.detail}</span>}
+              {a.resolvedAt ? (
+                <span>Fixed {timeAgo(a.resolvedAt)} · lasted {lasted(a.resolvedAt.getTime() - a.openedAt.getTime())}</span>
+              ) : (
+                a.detail && <span>{a.detail}</span>
+              )}
             </div>
-            <span className="msgbar-meta">
-              {a.resolvedAt
-                ? `Resolved ${timeAgo(a.resolvedAt)} · open ${Math.max(1, Math.round((a.resolvedAt.getTime() - a.openedAt.getTime()) / 3_600_000))} h`
-                : `Since ${timeAgo(a.openedAt)}`}
-            </span>
+            {a.resolvedAt ? <span className="pill success">Fixed</span> : <span className="msgbar-meta">Since {timeAgo(a.openedAt)}</span>}
+            {buttons && !a.resolvedAt && a.href && (
+              <Link href={a.href} className="button-link secondary" aria-label={`${openLabel(a.href)}: ${a.title}`}>{openLabel(a.href)}</Link>
+            )}
           </li>
         );
       })}
