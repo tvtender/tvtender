@@ -476,7 +476,7 @@ export function ChannelListEditor({
                   On this player <span className={`count-pill${room <= 0 ? " full" : ""}`}>{count} / {max}</span>
                 </h2>
                 <span className="spacer" />
-                <span className="cl-save-state">{dirty ? "Unsaved changes" : "All changes saved"}</span>
+                <span className="cl-save-state">{dirty ? "Unsaved" : "All saved"}</span>
                 {saveButtons}
               </div>
               <div className="cl-meter" aria-hidden="true">
