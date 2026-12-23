@@ -18,7 +18,7 @@ function listings(until: Date | null) {
   return days < 1 ? "listings for less than a day" : `listings for ${days} day${days === 1 ? "" : "s"}`;
 }
 
-/** Guide feed preview (#23) on Admin → EPG and a playlist's page: what adding the feed would change. */
+/** Guide feed preview (#23) on Admin → Guide and a playlist's page: what adding the feed would change. */
 export function FeedPreviewCard({ preview: p }: { preview: FeedPreview }) {
   const sourceId = p.sourceId ?? "";
   const added = p.playlists.reduce((a, r) => a + r.added, 0);

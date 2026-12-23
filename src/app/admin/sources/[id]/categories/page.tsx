@@ -159,7 +159,7 @@ export default async function CategoriesPage({
               defaultValue={q}
               placeholder={group ? `Search within ${group}, e.g. 24/7, PPV` : "Keywords, comma-separated, e.g. ADULT, XXX"}
               aria-label="Keywords, comma-separated"
-              style={{ flex: 1, minWidth: 200 }}
+              style={{ flex: 1, minWidth: 160 }}
             />
             <button type="submit" className="secondary">Search</button>
           </form>

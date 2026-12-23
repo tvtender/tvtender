@@ -2,6 +2,10 @@
 
 What changed in each release. Updating: run the installer again (see the README).
 
+## Unreleased
+
+- **A new look for the admin pages, part 1.** The menu is on the left, with the number of open alerts beside Alerts; on a phone or in a narrow window it opens with a button. New colors, cards and buttons, and the Inter font, served by TV Tender itself. The EPG page is now called Guide.
+
 ## 0.9.15 (2026-12-22)
 
 - **Lighter on the server.** A guide refresh and a channel sync now write only what changed instead of everything: the database stays about a third of the size, small servers have more memory free, and refreshes finish sooner. TVs get their channel list about a third faster, and the Guide and Logos pages open in about half the time. The first start after this update tidies up the database once, which takes a few seconds (#67).

@@ -140,7 +140,7 @@ powershell -ExecutionPolicy Bypass -File "C:\Program Files\TV Tender\restore.ps1
 
 Use the name of the backup you want (they're named by date and time). TV Tender stops, restores and starts again.
 The backup is restored into a copy first, so if anything goes wrong your current data stays as it was. Then open
-Admin → EPG → **Refresh now** to rebuild the guide.
+Admin → Guide → **Refresh now** to rebuild the guide.
 
 **Moving to a new PC:** install TV Tender on the new PC, copy a backup *together with* its `config.json` into a
 folder there, and run the restore command with that backup. It picks up the old PC's keys from `config.json`, so

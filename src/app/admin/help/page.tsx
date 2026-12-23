@@ -182,7 +182,7 @@ export default async function HelpPage() {
         </Task>
         <Task title="The guide (EPG) is missing for some channels">
           <p>
-            On <Link href="/admin/guides">EPG</Link>, add a free feed for their country, click <em>Refresh now</em>, then
+            On <Link href="/admin/guides">Guide</Link>, add a free feed for their country, click <em>Refresh now</em>, then
             open the playlist&apos;s <em>Guide</em> tab to see which channels still have no guide and set them by hand.
           </p>
         </Task>

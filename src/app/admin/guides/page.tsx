@@ -16,7 +16,7 @@ import { FeedPreviewCard } from "@/components/FeedPreview";
 import { SubmitButton } from "@/components/SubmitButton";
 import { duration, GuideProgress } from "@/components/GuideProgress";
 
-export const metadata = { title: "EPG" };
+export const metadata = { title: "Guide" };
 
 export default async function GuidesPage({ searchParams }: { searchParams: Promise<{ ok?: string; error?: string; feed?: string }> }) {
   await requireAdmin();
@@ -43,7 +43,7 @@ export default async function GuidesPage({ searchParams }: { searchParams: Promi
     <>
       {status.running && <AutoRefresh seconds={4} />}
       <div className="page-head">
-        <h1>EPG</h1>
+        <h1>Guide</h1>
         {!status.running && (
           <span className="muted" style={{ fontSize: "13px" }}>
             Last refresh {status.lastRunAt ? timeAgo(status.lastRunAt) : "not since the app started"}

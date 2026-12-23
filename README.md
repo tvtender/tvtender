@@ -113,7 +113,7 @@ home network to the installer: use `SERVER=vps` there.
      which also gives catch-up and the provider's guide.
    - Some providers block M3U downloads (an error such as HTTP 884): add those as Xtream Codes.
 3. On the playlist's **Categories** tab, choose categories and hide everything they don't watch.
-4. **Admin → EPG**: add free guide feeds from the presets if the provider's guide is incomplete. After the
+4. **Admin → Guide**: add free guide feeds from the presets if the provider's guide is incomplete. After the
    refresh, the playlist's **Guide** tab lists channels still without a guide.
 5. Back in the person's card, **+ New player** for each TV. In the TV app choose **Xtream Codes**
    (Smarters: "Login with Xtream Codes API") and enter the server address, username and password shown.
@@ -155,7 +155,7 @@ cd ~/tvtender
 docker compose stop app
 docker compose exec -T db sh -c 'dropdb -U "$POSTGRES_USER" "$POSTGRES_DB" && createdb -U "$POSTGRES_USER" "$POSTGRES_DB"'
 docker compose exec -T db sh -c 'pg_restore -U "$POSTGRES_USER" -d "$POSTGRES_DB" --no-owner' < backups/tvtender-YYYYMMDD-HHMMSS.dump
-docker compose start app   # then Admin → EPG → Refresh now
+docker compose start app   # then Admin → Guide → Refresh now
 ```
 
 Moving to a new server: install there, stop it, copy your `.env` over the new one, restore a dump, start.
