@@ -26,8 +26,8 @@ export default async function LoginPage({ searchParams }: { searchParams: Promis
 
   return (
     <main className="center-page">
-      <div className="center-brand"><Brand height={30} /></div>
-      <div className="card" style={{ width: "100%", maxWidth: 380 }}>
+      <div className="center-brand"><Brand height={38} /></div>
+      <div className="card sign-in">
         <h1>Sign in</h1>
         <form action={login} className="stack">
           <label>

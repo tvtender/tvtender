@@ -11,6 +11,7 @@ import {
   type ListItem,
   type PickChannel,
 } from "@/app/admin/players/[id]/channels/actions";
+import { ChannelLogo } from "./ChannelLogo";
 import { MessageBar } from "./MessageBar";
 
 type Category = { id: string; name: string; hidden: boolean; count: number };
@@ -19,18 +20,6 @@ type Note = { tone: "success" | "warning" | "error" | "info"; text: string } | n
 const newKey = () => Math.random().toString(36).slice(2, 10);
 const snapshot = (custom: boolean, items: ListItem[]) =>
   JSON.stringify([custom, items.map((i) => (i.kind === "group" ? ["g", i.name] : ["c", i.channelId, i.name]))]);
-
-function Logo({ src }: { src: string | null }) {
-  const [broken, setBroken] = useState(false);
-  return (
-    <span className="cl-logo" aria-hidden="true">
-      {src && !broken && (
-        // eslint-disable-next-line @next/next/no-img-element -- hotlinked logo, by design
-        <img src={src} alt="" loading="lazy" referrerPolicy="no-referrer" onError={() => setBroken(true)} />
-      )}
-    </span>
-  );
-}
 
 export function ChannelListEditor({
   loginId,
@@ -445,7 +434,7 @@ export function ChannelListEditor({
                 const on = !!r.channelId && listed.has(r.channelId);
                 return (
                   <li key={r.channelId} className={on ? "on" : undefined}>
-                    <Logo src={r.logo} />
+                    <ChannelLogo src={r.logo} />
                     <span className="cl-name">
                       {r.name}
                       <span className="sub">
@@ -487,7 +476,7 @@ export function ChannelListEditor({
                   On this player <span className={`count-pill${room <= 0 ? " full" : ""}`}>{count} / {max}</span>
                 </h2>
                 <span className="spacer" />
-                <span className="cl-save-state">{dirty ? "Unsaved changes" : "All changes saved"}</span>
+                <span className="cl-save-state">{dirty ? "Unsaved" : "All saved"}</span>
                 {saveButtons}
               </div>
               <div className="cl-meter" aria-hidden="true">
@@ -725,7 +714,7 @@ export function ChannelListEditor({
                                 {num}
                               </button>
                             )}
-                            <Logo src={it.logo} />
+                            <ChannelLogo src={it.logo} />
                             <span className="cl-name">
                               {it.name}
                               <span className="sub">

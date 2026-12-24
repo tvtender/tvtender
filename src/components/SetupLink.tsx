@@ -16,15 +16,23 @@ export async function SetupLink({ login, back }: { login: Login; back: "home" | 
       <input type="hidden" name="back" value={back} />
     </>
   );
+  if (state !== "live" && back === "users") {
+    const why = state === "expired" ? "The last link expired. " : state === "connected" ? "The TV connected, so the last link stopped working. " : "";
+    return (
+      <form action={createSetupLink}>
+        {hidden}
+        <SubmitButton className="secondary" title={`${why}A page with the steps and this login, for a phone next to the TV.`} pendingText="Creating…">Create setup link</SubmitButton>
+      </form>
+    );
+  }
   if (state !== "live") {
     return (
       <form action={createSetupLink} className="row-form">
         {hidden}
-        <SubmitButton className={back === "users" ? "secondary" : undefined} pendingText="Creating…">Create setup link</SubmitButton>
+        <SubmitButton pendingText="Creating…">Create setup link</SubmitButton>
         <span className="muted" style={{ fontSize: "12px" }}>
           {state === "expired" && "The last link expired. "}
           {state === "connected" && "The TV connected, so the last link stopped working. "}
-          {back === "users" && "A page with the steps and this login, for a phone next to the TV."}
         </span>
       </form>
     );

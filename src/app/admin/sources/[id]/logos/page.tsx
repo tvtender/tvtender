@@ -1,6 +1,8 @@
 import { loadGuideSettings } from "@/lib/guide-settings";
 import Link from "next/link";
+import { Search } from "lucide-react";
 import { SourceHeader } from "../SourceHeader";
+import { AutoSubmitSelect } from "@/components/AutoSubmitSelect";
 import { Menu } from "@/components/Menu";
 import { MessageBar } from "@/components/MessageBar";
 import { notFound } from "next/navigation";
@@ -91,11 +93,23 @@ export default async function LogosPage({
   return (
     <>
       <SourceHeader id={id} tab="logos" messages={{ ok: sp.note, error: sp.err }} />
-      <div className="page-head">
-        <span className="meta">
-          {channels.length.toLocaleString()} visible channels · <strong>{counts.missing.toLocaleString()}</strong> without a logo
-        </span>
-        <span className="spacer" />
+      <div className="tab-head">
+        <p>
+          <strong>{(channels.length - counts.missing).toLocaleString("en-US")} of {channels.length.toLocaleString("en-US")}</strong> visible channels have a logo
+        </p>
+        <form action={setPreferFreeLogos} className="inline-form">
+          <input type="hidden" name="sourceId" value={id} />
+          <input type="hidden" name="back" value={here} />
+          <AutoSubmitSelect
+            name="on"
+            value={prefer ? "1" : "0"}
+            label="Which logo comes first"
+            options={[
+              { value: "0", label: "Provider's logo first" },
+              { value: "1", label: "Free logos first" },
+            ]}
+          />
+        </form>
         <form action={refreshGuideNow}>
           <input type="hidden" name="back" value={here} />
           <SubmitButton className="secondary" pendingText="Starting…">Match logos now</SubmitButton>
@@ -103,44 +117,32 @@ export default async function LogosPage({
       </div>
       {sp.error && ERRORS[sp.error] && <MessageBar tone="error">{ERRORS[sp.error]}</MessageBar>}
 
-      <div className="card">
-        <div className="toolbar">
+      <div className="card list-card">
+        <div className="list-bar">
           <nav className="tabs" aria-label="Show">
             {(["all", "missing", "provider", "free", "override"] as const).map((s) => (
               <Link key={s} href={link({ show: s, page: undefined })} className={s === show ? "active" : undefined} aria-current={s === show ? "page" : undefined}>
-                {SHOW_LABEL[s]}
-                {s !== "all" && <span className="n">{counts[s].toLocaleString()}</span>}
+                {SHOW_LABEL[s]} <span className="n">{(s === "all" ? channels.length : counts[s]).toLocaleString("en-US")}</span>
               </Link>
             ))}
           </nav>
-          <span className="spacer" />
-          <form method="get">
+          <form method="get" role="search">
             {show !== "all" && <input type="hidden" name="show" value={show} />}
-            <input name="q" defaultValue={sp.q ?? ""} placeholder="Channel or category" aria-label="Channel or category contains" style={{ width: 180 }} />
-            <button type="submit" className="secondary">Filter</button>
+            <input name="q" type="search" defaultValue={sp.q ?? ""} placeholder="Channel or category" aria-label="Channel or category contains" />
+            <button type="submit" className="secondary icon-only" aria-label="Filter"><Search size={16} aria-hidden="true" /></button>
           </form>
         </div>
-        <div className="toolbar meta">
-          <span>
-            {filtered.length.toLocaleString()} channel{filtered.length === 1 ? "" : "s"}
+        {(q || pages > 1) && (
+          <p className="list-card-foot">
+            {filtered.length.toLocaleString("en-US")} channel{filtered.length === 1 ? "" : "s"}
             {pages > 1 && ` · page ${page} of ${pages}`}
-          </span>
-          <span className="spacer" />
-          <span>{prefer ? "Free logos first, provider's as fallback" : "Provider's logo first, free logos fill the gaps"} ·</span>
-          <form action={setPreferFreeLogos}>
-            <input type="hidden" name="sourceId" value={id} />
-            <input type="hidden" name="back" value={here} />
-            <input type="hidden" name="on" value={prefer ? "0" : "1"} />
-            <SubmitButton className="link" style={{ fontSize: 13 }} pendingText="Saving…">
-              {prefer ? "Use provider logos first" : "Prefer free logos"}
-            </SubmitButton>
-          </form>
-        </div>
+          </p>
+        )}
 
-        <div className="table-wrap" style={{ marginTop: 8 }}>
-          <table className="dense">
+        {rows.length > 0 && (
+          <table className="dense rows logo-rows">
             <thead>
-              <tr><th>Channel</th><th>Logos (outlined = in use; click another to use it)</th><th style={{ textAlign: "right" }}>Other options</th></tr>
+              <tr><th>Channel</th><th>Logos (the outlined one is in use; click another to use it)</th><th>More</th></tr>
             </thead>
             <tbody>
               {rows.map((c) => {
@@ -155,8 +157,8 @@ export default async function LogosPage({
                 ];
                 return (
                   <tr key={c.id}>
-                    <td style={{ minWidth: 170 }}>
-                      {c.displayName ?? c.name}
+                    <td>
+                      <span className="cell-name">{c.displayName ?? c.name}</span>
                       <span className="sub">
                         {c.category?.name}
                         {c.logoOverride && (c.logoOverride === "none" ? " · no logo (set by you)" : " · set by you")}
@@ -185,19 +187,22 @@ export default async function LogosPage({
                     </td>
                     <td>
                       <div className="cell-actions">
-                        <form action={setChannelLogo}>
-                          <input type="hidden" name="id" value={c.id} />
-                          <input type="hidden" name="back" value={here} />
-                          <input type="hidden" name="value" value="url" />
-                          <input name="url" type="url" className="sm" placeholder="https://…/logo.png" aria-label={`Logo URL for ${c.displayName ?? c.name}`} style={{ width: 150 }} />
-                          <SubmitButton className="secondary sm" pendingText="">Set</SubmitButton>
-                        </form>
                         <Menu label={`More for ${c.displayName ?? c.name}`}>
                           <form action={setChannelLogo}>
                             <input type="hidden" name="id" value={c.id} />
                             <input type="hidden" name="back" value={here} />
                             <input type="hidden" name="value" value={c.logoOverride ? "auto" : "none"} />
                             <SubmitButton className="menu-item" pendingText="Saving…">{c.logoOverride ? "Back to automatic" : "No logo"}</SubmitButton>
+                          </form>
+                          <form action={setChannelLogo} className="menu-field">
+                            <input type="hidden" name="id" value={c.id} />
+                            <input type="hidden" name="back" value={here} />
+                            <input type="hidden" name="value" value="url" />
+                            <label>
+                              Your own logo address
+                              <input name="url" type="url" required placeholder="https://…/logo.png" aria-label={`Logo URL for ${c.displayName ?? c.name}`} />
+                            </label>
+                            <SubmitButton pendingText="Saving…">Set</SubmitButton>
                           </form>
                         </Menu>
                       </div>
@@ -207,8 +212,8 @@ export default async function LogosPage({
               })}
             </tbody>
           </table>
-        </div>
-        {rows.length === 0 && <p className="empty" style={{ marginTop: 8 }}>Nothing here.</p>}
+        )}
+        {rows.length === 0 && <p className="empty">Nothing here.</p>}
         {pages > 1 && (
           <div className="pager">
             {page > 1 && <Link href={link({ page: page - 1 })}>← Previous</Link>}
@@ -217,7 +222,7 @@ export default async function LogosPage({
         )}
       </div>
       <p className="hint">
-        Free logos come from <a href="https://github.com/tv-logo/tv-logos" target="_blank" rel="noreferrer">tv-logos</a>
+        Click a logo to use it. To use your own image, open a channel&apos;s ⋯ menu. Free logos come from <a href="https://github.com/tv-logo/tv-logos" target="_blank" rel="noreferrer">tv-logos</a>
         {libraryEnabled() ? "" : " (switched off in Settings)"}, the{" "}
         <a href="https://github.com/iptv-org/database" target="_blank" rel="noreferrer">iptv-org</a> channel database
         {iptvOrgEnabled() ? "" : " (switched off with IPTV_ORG=off)"}, the guide feeds&apos; icons and, for NFL, MLB, NBA and NHL team channels, ESPN&apos;s team logos, matched at each guide

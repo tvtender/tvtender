@@ -3,6 +3,7 @@
 import { useRef, useState } from "react";
 import { Copy, LoaderCircle } from "lucide-react";
 import { ExpiryStatus, Status } from "@/components/Status";
+import { Menu } from "@/components/Menu";
 import type { ScanResult } from "@/lib/scan";
 import { accountKey, extractUrls } from "@/lib/scan-urls";
 import { SubmitButton } from "@/components/SubmitButton";
@@ -11,7 +12,6 @@ type User = { id: string; email: string | null; name: string | null };
 type Row = { url: string; duplicateOf: number | null; result?: ScanResult; running?: boolean };
 
 const CONCURRENCY = 3;
-
 
 function hostOf(url: string) {
   try {
@@ -95,7 +95,7 @@ export function PlaylistScanner({
 
   return (
     <>
-      <div className="card">
+      <div className="card scan-card">
         <textarea
           rows={5}
           value={text}
@@ -103,9 +103,8 @@ export function PlaylistScanner({
           aria-label="Links"
           placeholder={"Paste links or any text containing them, e.g.\nhttp://provider.example:8080/get.php?username=…&password=…&type=m3u_plus\nhttps://example.com/playlist.m3u"}
           spellCheck={false}
-          style={{ fontFamily: "monospace", fontSize: "12px", width: "100%" }}
         />
-        <div className="toolbar" style={{ marginTop: 8 }}>
+        <div className="toolbar">
           <button type="button" onClick={run} disabled={busy || found.length === 0}>
             {busy ? "Testing…" : `Test ${Math.min(found.length, max) || ""} link${found.length === 1 ? "" : "s"}`}
           </button>
@@ -119,7 +118,7 @@ export function PlaylistScanner({
             {tooMany && <span className="error"> · only the first {max} will be tested</span>}
           </span>
           <span className="spacer" />
-          <label className="meta" style={{ display: "inline-flex", alignItems: "center", gap: 6, margin: 0 }} title="Slower. Plain M3U links are always counted.">
+          <label className="switch-label" title="Slower. Plain M3U links are always counted.">
             <input type="checkbox" className="switch" role="switch" checked={countChannels} onChange={(e) => setCountChannels(e.target.checked)} />
             Count Xtream channels too
           </label>
@@ -127,24 +126,26 @@ export function PlaylistScanner({
       </div>
 
       {rows.length > 0 && (
-        <div className="card" style={{ marginTop: 12 }}>
-          <div className="toolbar">
-            <span style={{ fontSize: 13 }}>
-              <strong>{done} / {toCheck} checked</strong> · <span className="notice">{working.length} working</span>
-              {done - working.length > 0 && <span className="error"> · {done - working.length} failed</span>}
-            </span>
-            <span className="spacer" />
+        <section className="card list-card">
+          <div className="list-bar">
+            <h2>
+              {done} / {toCheck} checked
+              <span className="pill success">{working.length} working</span>
+              {done - working.length > 0 && <span className="pill error">{done - working.length} failed</span>}
+            </h2>
+            <span className="list-tools">
             {working.length > 0 && (
-              <button type="button" className="link" style={{ fontSize: 13 }} onClick={copyWorking}>
+              <button type="button" className="secondary" onClick={copyWorking}>
                 {copied ? "Copied ✓" : "Copy working links"}
               </button>
             )}
-            <label className="meta" style={{ display: "inline-flex", alignItems: "center", gap: 6, margin: 0 }}>
+            <label className="switch-label">
               <input type="checkbox" className="switch" role="switch" checked={onlyWorking} onChange={(e) => setOnlyWorking(e.target.checked)} /> Only working
             </label>
+            </span>
           </div>
-          <div className="table-wrap" style={{ marginTop: 8 }}>
-            <table className="dense">
+          <div className="table-wrap">
+            <table className="dense rows scan-rows">
               <thead>
                 <tr>
                   <th>#</th>
@@ -217,12 +218,10 @@ export function PlaylistScanner({
                           <span className="muted dash">—</span>
                         )}
                       </td>
-                      <td style={{ textAlign: "right" }}>
+                      <td>
                         {res?.ok && (
-                          <details className="menu">
-                            <summary className="button-summary">+ Add</summary>
-                            <div className="menu-pop" style={{ padding: 10, minWidth: 240 }}>
-                              <form action={addSource} style={{ display: "grid", gap: 8 }}>
+                          <Menu label={`Add ${res.label} as a playlist`} text="Add">
+                              <form action={addSource} className="menu-field">
                                 <input type="hidden" name="url" value={r.url} />
                                 <input name="name" defaultValue={hostOf(r.url)} maxLength={80} aria-label="Name" />
                                 <select name="ownerUserId" defaultValue="" aria-label="Owner">
@@ -233,8 +232,7 @@ export function PlaylistScanner({
                                 </select>
                                 <SubmitButton pendingText="Adding…">Add as playlist</SubmitButton>
                               </form>
-                            </div>
-                          </details>
+                          </Menu>
                         )}
                       </td>
                     </tr>
@@ -243,7 +241,7 @@ export function PlaylistScanner({
               </tbody>
             </table>
           </div>
-        </div>
+        </section>
       )}
     </>
   );

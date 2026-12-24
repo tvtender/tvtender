@@ -8,7 +8,7 @@ export type GuideStats = { visible?: number; matched?: number; fromProvider?: nu
 const pct = (n: number, of: number) => `${Math.round((n / Math.max(of, 1)) * 100)}%`;
 const n = (x: number) => x.toLocaleString();
 
-/** Adds up several playlists' stats (Admin → EPG's "all playlists" line). */
+/** Adds up several playlists' stats (Admin → Guide's "all playlists" line). */
 export function sumStats(list: GuideStats[]): GuideStats & { visible: number; matched: number } {
   const out = { visible: 0, matched: 0, fromProvider: 0, fromPublic: 0, built: 0 };
   let split = true;

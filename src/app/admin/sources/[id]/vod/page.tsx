@@ -2,6 +2,7 @@
 // nothing shows until an admin picks it. The titles themselves are never stored (see src/lib/vod.ts).
 // The tab's own page: one back link (the header's "Playlists"), and the Films/Series picker below it.
 import Link from "next/link";
+import { Search } from "lucide-react";
 import { notFound } from "next/navigation";
 import { requireAdmin } from "@/lib/auth";
 import { db } from "@/lib/db";
@@ -57,50 +58,44 @@ export default async function VodPicker({
           Nothing here reaches a TV until you turn them on for the playlist on its page, and for each player.
         </MessageBar>
       )}
-      <p className="muted" style={{ marginTop: 0, fontSize: "13px" }}>
+      <p className="muted">
         Only the categories you show are offered to TVs. Titles stay with the provider and play straight from it. New
         categories start hidden.
       </p>
 
-      <nav className="page-tabs" aria-label="Movies and series">
-        <Link href={`/admin/sources/${id}/vod?kind=films`} className={!series ? "active" : undefined} aria-current={!series ? "page" : undefined}>
-          Movies
-        </Link>
-        <Link href={`/admin/sources/${id}/vod?kind=series`} className={series ? "active" : undefined} aria-current={series ? "page" : undefined}>
-          Series
-        </Link>
-      </nav>
-
-      <div className="card">
-        <div className="toolbar">
-          <form method="get" style={{ flex: 1, minWidth: 260 }} role="search">
-            <input type="hidden" name="kind" value={kindParamFor} />
-            <input
-              name="q"
-              defaultValue={q}
-              placeholder="Keywords, comma-separated"
-              aria-label="Search categories"
-              style={{ flex: 1, minWidth: 200 }}
-            />
-            <SubmitButton className="secondary" pendingText="">Search</SubmitButton>
-          </form>
-          {list.length > 0 &&
-            (["shown", "hidden"] as const).map((which) => (
-              <form key={which} action={setVodCategoriesHidden}>
-                <input type="hidden" name="sourceId" value={id} />
-                <input type="hidden" name="kind" value={kindParamFor} />
-                <input type="hidden" name="q" value={q} />
-                <input type="hidden" name="hidden" value={which === "shown" ? "0" : "1"} />
-                <SubmitButton className="secondary" pendingText="Saving…">
-                  {which === "shown" ? `Show ${terms.length ? "matching" : "all"}` : `Hide ${terms.length ? "matching" : "all"}`}
-                </SubmitButton>
-              </form>
+      <div className="card list-card">
+        <div className="list-bar">
+          <nav className="tabs" aria-label="Movies and series">
+            {([["films", "Movies", tally("FILM")], ["series", "Series", tally("SERIES")]] as const).map(([key, label, t]) => (
+              <Link key={key} href={`/admin/sources/${id}/vod?kind=${key}`} className={key === kindParamFor ? "active" : undefined} aria-current={key === kindParamFor ? "page" : undefined}>
+                {label} <span className="n">{t.shown}/{t.total}</span>
+              </Link>
             ))}
+          </nav>
+          <div className="list-tools">
+            <form method="get" role="search">
+              <input type="hidden" name="kind" value={kindParamFor} />
+              <input name="q" type="search" defaultValue={q} placeholder="Keywords, comma-separated" aria-label="Search categories" />
+              <button type="submit" className="secondary icon-only" aria-label="Search"><Search size={16} aria-hidden="true" /></button>
+            </form>
+            {list.length > 0 &&
+              (["shown", "hidden"] as const).map((which) => (
+                <form key={which} action={setVodCategoriesHidden}>
+                  <input type="hidden" name="sourceId" value={id} />
+                  <input type="hidden" name="kind" value={kindParamFor} />
+                  <input type="hidden" name="q" value={q} />
+                  <input type="hidden" name="hidden" value={which === "shown" ? "0" : "1"} />
+                  <SubmitButton className="secondary" pendingText="Saving…">
+                    {which === "shown" ? `Show ${terms.length ? "matching" : "all"}` : `Hide ${terms.length ? "matching" : "all"}`}
+                  </SubmitButton>
+                </form>
+              ))}
+          </div>
         </div>
         {rows.length > 0 && (
-          <div className="toolbar meta">
+          <p className="list-card-foot">
             {terms.length ? `${listShown} of ${list.length} matching shown` : `${current.shown} of ${current.total} shown`}
-          </div>
+          </p>
         )}
 
         {rows.length === 0 ? (
@@ -110,27 +105,26 @@ export default async function VodPicker({
         ) : list.length === 0 ? (
           <p className="empty">No categories match that search.</p>
         ) : (
-          <div className="table-wrap">
-            <table className="dense">
+            <table className="dense rows cat-rows">
               <thead>
                 <tr>
                   <th>Category</th>
                   <th>TVs see it</th>
-                  <th></th>
+                  <th>Change</th>
                 </tr>
               </thead>
               <tbody>
                 {list.map((r) => (
                   <tr key={r.id} className={r.hidden ? "off" : undefined}>
-                    <td style={{ wordBreak: "break-word" }}>{r.name}</td>
+                    <td><span className="cell-name">{r.name}</span></td>
                     <td>
-                      {r.hidden ? <Status tone="neutral" label="Hidden" /> : <Status tone="success" label="Visible" />}
+                      <span className="as-pill">{r.hidden ? <Status tone="neutral" label="Hidden" /> : <Status tone="success" label="Visible" />}</span>
                     </td>
                     <td>
                       <div className="row-actions">
                         <form action={toggleVodCategory}>
                           <input type="hidden" name="id" value={r.id} />
-                          <SubmitButton className="secondary sm" pendingText="">
+                          <SubmitButton className="secondary" pendingText="">
                             {r.hidden ? "Show" : "Hide"}
                           </SubmitButton>
                         </form>
@@ -140,7 +134,6 @@ export default async function VodPicker({
                 ))}
               </tbody>
             </table>
-          </div>
         )}
       </div>
     </>

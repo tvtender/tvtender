@@ -2,9 +2,17 @@
 
 What changed in each release. Updating: run the installer again (see the README).
 
-## Unreleased
+## 1.0.0 (2026-12-24)
 
-- **Fixed:** an alert about a TV that can't play could come up to 15 minutes late, when the report arrived while alerts were already being checked.
+The first full release: a new look for the admin pages, on top of everything from the 0.9 versions. Updating works as before: run the installer again, or use the new setup file on Windows. Nothing you've set up changes.
+
+- **A new look for the admin pages.** The menu is on the left, with the number of open alerts beside Alerts; on a phone or in a narrow window it opens with a button. New colors, cards and buttons, and the Inter font, served by TV Tender itself. The EPG page is now called Guide (#68).
+- **Home and People.** Home starts with four numbers: TVs online, playlists working, channels with a guide and open alerts. On People every TV has its own tile with its playlist, channels, setup link and login (#69).
+- **Playlists.** A playlist's page starts with five numbers: visible channels, guide, streams in use, expiry and owner. Its lists have taller rows with logos on the Guide tab, players show as the same tiles as on People, and setting a guide id or your own logo is in a menu. Playlists can be searched by name or person, and Categories lists them right away (#71).
+- **Guide, Alerts, Settings and the rest.** Guide starts with four numbers and shows each playlist's coverage as a bar. Alerts has a button to where each problem is fixed, and lists what was fixed in the last 7 days. Settings shows one section at a time. How to has numbered steps and a search. Sign in, the first-time setup, Network and the link tester match the rest (#72).
+- How to has the steps for TV Tender Player when TV Tender apps is on (#73).
+- Changing a TV's playlist now says so when every favorite carried over (#75).
+- **Fixed:** an alert about a TV that can't play could come up to 15 minutes late, when the report arrived while alerts were already being checked (#70).
 
 ## 0.9.15 (2026-12-22)
 

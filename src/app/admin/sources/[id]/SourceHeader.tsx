@@ -50,7 +50,7 @@ const NOTICES: Record<string, string> = {
   movedClaimed: "Playlist given to them and the player moved to it. Its username and password are unchanged; the app picks up the new channel list when it next reloads it, and channel numbers may change.",
   epg: "Guide feed added. Click the refresh button (↻) next to the guide count to load it.",
   epgedit: "Feed saved. A new time shift is applied at the next guide refresh (within a few minutes).",
-  guide: "Guide refresh started. It takes a few minutes; see progress under EPG.",
+  guide: "Guide refresh started. It takes a few minutes; see progress under Guide in the menu.",
   vodOn: "Movies & series are on for this playlist. Next: show the categories you want, then turn them on for the players (steps 2 and 3 below).",
   vodAll: "Movies & series are on for every player on this playlist.",
   vodOff: "Movies & series are off for this playlist. No player sees them now.",
@@ -104,19 +104,19 @@ export async function SourceHeader({ id, tab, messages = {} }: { id: string; tab
     <>
       {running && <AutoRefresh seconds={3} />}
       <Link href="/admin/sources" className="back-link"><ArrowLeft size={14} aria-hidden="true" /> Playlists</Link>
-      <div className="page-head">
+      <div className="page-head playlist-head">
         <h1>{source.name}</h1>
-        <SourceStatus st={st} expiresAt={source.expiresAt} enabled={source.enabled} warnDays={expiryDays} />
+        <span className="as-pill"><SourceStatus st={st} expiresAt={source.expiresAt} enabled={source.enabled} warnDays={expiryDays} /></span>
         <span className="spacer" />
-        <form action={syncSourceAction}>
-          <input type="hidden" name="id" value={id} />
-          <input type="hidden" name="tab" value={tab} />
-          <SubmitButton disabled={running} pendingText="Starting sync…">{running ? "Syncing…" : "Sync channels now"}</SubmitButton>
-        </form>
         <form action={testSourceAction}>
           <input type="hidden" name="id" value={id} />
           <input type="hidden" name="tab" value={tab} />
           <SubmitButton className="secondary" pendingText="Testing…">Test connection</SubmitButton>
+        </form>
+        <form action={syncSourceAction}>
+          <input type="hidden" name="id" value={id} />
+          <input type="hidden" name="tab" value={tab} />
+          <SubmitButton disabled={running} pendingText="Starting sync…">{running ? "Syncing…" : "Sync channels now"}</SubmitButton>
         </form>
       </div>
       <nav className="page-tabs" aria-label="Playlist">

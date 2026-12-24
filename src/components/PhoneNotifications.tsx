@@ -12,7 +12,13 @@ export async function PhoneNotifications({ tested }: { tested: boolean }) {
   const host = new URL(n.server).host;
   const own = n.server !== DEFAULT_SERVER;
   return (
-    <div className="card">
+    <div className="card list-card">
+      <div className="list-card-head">
+        <div>
+          <h2>Phone notifications</h2>
+          <p className="meta">New alerts on your phone, the moment they open</p>
+        </div>
+      </div>
       {n.enabled && n.topic && (
         <>
           <ol className="notify-steps">
@@ -54,14 +60,16 @@ export async function PhoneNotifications({ tested }: { tested: boolean }) {
             </li>
           </ol>
           {n.lastError && (
-            <MessageBar tone="error" title="The last notification wasn’t sent." dismissible={false}>{n.lastError}.</MessageBar>
+            <div className="card-note">
+              <MessageBar tone="error" title="The last notification wasn’t sent." dismissible={false}>{n.lastError}.</MessageBar>
+            </div>
           )}
         </>
       )}
       <form action={saveNotifySettings} className="settings-form">
         <label className="setting-row">
           <span>
-            <strong>Send alerts to my phone</strong>
+            Send alerts to my phone
             <span className="sub">
               Through the free app ntfy; no account needed. Messages go through {own ? host : "ntfy.sh, which keeps them for 12 hours"}.
               {n.enabled && n.lastSentAt && ` Last sent ${timeAgo(n.lastSentAt)}.`}
@@ -83,9 +91,9 @@ export async function PhoneNotifications({ tested }: { tested: boolean }) {
           <span>Also tell me when it&apos;s fixed</span>
           <input type="checkbox" className="switch" role="switch" name="resolved" defaultChecked={n.resolved} aria-label="Also tell me when it's fixed" />
         </label>
-        <details open={own} style={{ marginTop: 8 }}>
-          <summary className="muted">Use your own ntfy server</summary>
-          <div className="edit-grid" style={{ marginBottom: 8 }}>
+        <details open={own} className="own-ntfy">
+          <summary>Use your own ntfy server</summary>
+          <div className="edit-grid">
             <label>
               Server
               <input name="server" type="url" defaultValue={n.server} placeholder={DEFAULT_SERVER} />
@@ -96,7 +104,7 @@ export async function PhoneNotifications({ tested }: { tested: boolean }) {
             </label>
           </div>
         </details>
-        <div className="row-form" style={{ justifyContent: "flex-end" }}>
+        <div className="setting-row end">
           <SubmitButton pendingText="Saving…">Save</SubmitButton>
         </div>
       </form>
