@@ -234,7 +234,8 @@
   dialog.film::backdrop { background: rgba(0,0,0,.72); }
   dialog.film video { display: block; width: 100%; aspect-ratio: 16 / 9; }
   dialog.film .bar { display: flex; justify-content: space-between; align-items: center; padding: 8px 8px 8px 18px; font-size: 14px; }
-  dialog.film button { min-height: 40px; padding: 8px 12px; background: none; border: 0; border-radius: 8px; color: var(--muted); font: inherit; font-weight: 600; cursor: pointer; }
+  dialog.film small { color: var(--muted); font-size: 13px; }
+  dialog.film button { flex: none; min-height: 40px; padding: 8px 12px; background: none; border: 0; border-radius: 8px; color: var(--muted); font: inherit; font-weight: 600; cursor: pointer; }
   dialog.film button:hover { color: var(--text); background: var(--panel); }
   footer .legal { margin-top: 16px; font-size: 13px; }
   .runs { list-style: none; display: flex; flex-wrap: wrap; justify-content: space-between; gap: 18px 24px; margin: 0; padding: 6px 0 44px; color: var(--muted); }
@@ -270,7 +271,7 @@
     <div>
       <h1>Fix Mom’s TV without leaving your couch</h1>
       <p class="lead">Set up your family’s IPTV once. Then change channels and sort out problems from your own computer, wherever they live.</p>
-      <div class="ctas"><a class="cta" href="#install">Install it free</a><a class="cta ghost demo" href="/img/demo.mp4"><svg width="14" height="14" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M6 3.5v17a1 1 0 0 0 1.5.86l14-8.5a1 1 0 0 0 0-1.72l-14-8.5A1 1 0 0 0 6 3.5Z"/></svg>Watch the demo <small>1 min</small></a></div>
+      <div class="ctas"><a class="cta" href="#install">Install it free</a><a class="cta ghost demo" href="/img/film.mp4"><svg width="14" height="14" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M6 3.5v17a1 1 0 0 0 1.5.86l14-8.5a1 1 0 0 0 0-1.72l-14-8.5A1 1 0 0 0 6 3.5Z"/></svg>Watch the film <small>1:27</small></a></div>
       <ul class="trust"><li>Free and open source</li><li>Works with TiviMate and IPTV Smarters</li></ul>
     </div>
     <div class="scene">
@@ -312,11 +313,11 @@
       <div class="features">
         <div class="feature">
           <h3><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="9" cy="8" r="4"/><path d="M2 21c0-4 3-7 7-7s7 3 7 7M17 4a4 4 0 010 8M22 21c0-3-2-6-5-7"/></svg>Every TV on one page</h3>
-          <p>See who’s watching and which TV has gone quiet. Change a TV’s channels without touching its remote.</p>
+          <p>See which TVs are online and whether everything works. Change a TV’s channels without touching its remote.</p>
         </div>
         <div class="feature">
           <h3><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M3 6h18M6 12h12M10 18h4"/></svg>Only what they watch</h3>
-          <p>Turn thousands of channels into the few dozen that matter, in the order you want.</p>
+          <p>Turn thousands of channels into the few dozen that matter, in the order you want. Movies and series too, if you like.</p>
         </div>
         <div class="feature">
           <h3><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><rect x="3" y="4" width="18" height="18" rx="2"/><path d="M16 2v4M8 2v4M3 10h18"/></svg>A TV guide that fits</h3>
@@ -327,8 +328,8 @@
           <p>A subscription running out, a TV that went quiet: get it on your phone. With our TV app, also a channel that won’t play.</p>
         </div>
         <div class="feature">
-          <h3><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M8 6h13M8 12h13M8 18h13M3 6h.01M3 12h.01M3 18h.01"/></svg>Movies and series too</h3>
-          <p>Show the ones you choose from their subscription, next to live TV.</p>
+          <h3><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M17 2l4 4-4 4M3 11V9a3 3 0 013-3h15M7 22l-4-4 4-4M21 13v2a3 3 0 01-3 3H3"/></svg>A backup when an address dies</h3>
+          <p>Got several server addresses (DNS) from the provider? Add them all. When one goes down, the next one takes over, with nothing to change on the TV.</p>
         </div>
         <div class="feature">
           <h3><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M12 21s-8-5-8-11a4.5 4.5 0 018-2.8A4.5 4.5 0 0120 10c0 6-8 11-8 11z"/></svg>Nothing to redo</h3>
@@ -504,11 +505,11 @@
   <div class="wrap legal">Raspberry Pi is a trademark of Raspberry Pi Ltd.</div>
 </footer>
 
-<dialog class="film" aria-label="TV Tender demo video">
-  <div class="bar"><strong>TV Tender demo</strong><button type="button">Close ✕</button></div>
-  <video controls muted playsinline preload="none"></video>
+<dialog class="film" aria-label="TV Tender film">
+  <div class="bar"><small>Music: <a href="https://freemusicarchive.org/music/Broke_For_Free/Directionless_EP/">Night Owl</a> by Broke For Free, <a href="https://creativecommons.org/licenses/by/3.0/">CC BY 3.0</a>, shortened, with sound effects added</small><button type="button">Close ✕</button></div>
+  <video controls playsinline preload="none"></video>
 </dialog>
 
-<script src="/waitlist.js?v=5" defer></script>
+<script src="/waitlist.js?v=6" defer></script>
 </body>
 </html>
