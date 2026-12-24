@@ -13,9 +13,9 @@ talking anyone through a settings menu on the phone.
 **Video never goes through your server.** Players ask TV Tender for the channel list and guide; when they start
 a channel they get a redirect and stream straight from the provider. A Raspberry Pi or a 1 GB VPS is plenty.
 
-[![Watch the 1-minute demo: the TV guide in TV Tender Player](site/img/demo-poster.webp)](https://tvtender.app/#demo)
+[![Watch the film: light runs from one house to every home on a snowy street](site/img/film-poster.webp)](https://tvtender.app/#demo)
 
-**[Watch the 1-minute demo](https://tvtender.app/#demo)**
+**[Watch the film](https://tvtender.app/#demo)** (1:27, with sound). <sub>Music: [Night Owl](https://freemusicarchive.org/music/Broke_For_Free/Directionless_EP/) by Broke For Free, [CC BY 3.0](https://creativecommons.org/licenses/by/3.0/), shortened, with sound effects added.</sub>
 
 ![Home: which TVs are online, whether every playlist works, guide coverage and open alerts](site/img/admin-home.webp)
 

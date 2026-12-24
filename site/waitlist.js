@@ -1,4 +1,4 @@
-// "Watch the demo": plays in a window over the page. The video is only fetched when someone opens it; without this
+// "Watch the film": plays in a window over the page. The video is only fetched when someone opens it; without this
 // script the button simply opens the file. tvtender.app/#demo opens it straight away (linked from the README).
 (function () {
   var link = document.querySelector("a.demo"), film = document.querySelector("dialog.film");
@@ -10,7 +10,8 @@
     if (!video.getAttribute("src")) video.src = link.getAttribute("href");
     film.showModal();
     var p = video.play();
-    if (p) p.catch(function () {});
+    // Opened from a link (#demo), browsers refuse to start with sound: then it starts muted, with the sound button in view.
+    if (p) p.catch(function () { video.muted = true; var q = video.play(); if (q) q.catch(function () {}); });
   }
   link.addEventListener("click", open);
   film.querySelector("button").addEventListener("click", function () { film.close(); });
