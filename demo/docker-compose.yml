@@ -1,0 +1,75 @@
+# The public demo: an ordinary TV Tender release, its database, and the gate in front (see README.md).
+#   printf 'POSTGRES_PASSWORD=%s\nAPP_SECRET=%s\nPUBLIC_URL=https://demo.example.com\n' "$(openssl rand -hex 24)" "$(openssl rand -hex 32)" > .env
+#   docker compose up -d
+# Then point the web server at 127.0.0.1:3200. It must set X-Real-IP to the visitor's address itself.
+
+name: tvtender-demo
+
+x-common: &common
+  restart: unless-stopped
+  security_opt: ["no-new-privileges:true"]
+  logging: { driver: json-file, options: { max-size: "5m", max-file: "2" } }
+
+x-env: &env
+  DATABASE_URL: postgresql://tvtender:${POSTGRES_PASSWORD:?set it in .env}@db:5432/tvtender
+  APP_SECRET: ${APP_SECRET:?set it in .env}
+  PUBLIC_URL: ${PUBLIC_URL:?set it in .env}
+  TZ: UTC
+
+services:
+  app:
+    <<: *common
+    image: &image ${TVTENDER_IMAGE:-ghcr.io/tvtender/tvtender:1.0.0}
+    environment:
+      <<: *env
+      DISABLE_SCHEDULER: "1"
+      LOGO_LIBRARY: "off"
+      IPTV_ORG: "off"
+      NODE_OPTIONS: --max-old-space-size=320
+      MALLOC_ARENA_MAX: "2"
+    depends_on: { db: { condition: service_healthy } }
+    networks: [inside] # no way out to the internet
+    cap_drop: [ALL]
+    mem_limit: 448m
+
+  gate:
+    <<: *common
+    image: *image
+    entrypoint: ["node", "/demo/gate.mjs"]
+    environment:
+      <<: *env
+      APP_URL: http://app:3000
+      NODE_OPTIONS: --max-old-space-size=128
+    volumes: ["./:/demo:ro"]
+    depends_on: { db: { condition: service_healthy } }
+    ports: ["127.0.0.1:${DEMO_PORT:-3200}:3200"]
+    networks:
+      outside:
+      inside: { aliases: [line2.example.com, line3.example.com] } # the made-up provider; line1 is down on purpose
+    healthcheck:
+      test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:3200/_demo/health').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))"]
+      interval: 30s
+      start_period: 180s
+    cap_drop: [ALL]
+    read_only: true
+    mem_limit: 256m
+
+  db:
+    <<: *common
+    image: postgres:17-alpine
+    environment:
+      POSTGRES_USER: tvtender
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?set it in .env}
+      POSTGRES_DB: tvtender
+    command: ["postgres", "-c", "shared_buffers=48MB", "-c", "max_connections=30"]
+    healthcheck: { test: ["CMD-SHELL", "pg_isready -U tvtender"], interval: 5s, retries: 20 }
+    volumes: ["db:/var/lib/postgresql/data"]
+    networks: [inside]
+    mem_limit: 256m
+
+networks:
+  inside: { internal: true }
+  outside: {}
+
+volumes:
+  db: {}
