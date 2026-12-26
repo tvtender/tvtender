@@ -112,6 +112,17 @@ else {
   for (const f of ["index", "people", "playlists", "playlist-mom", "playlist-new-categories", "playlist-mom-guide", "channels-living-room", "alerts", "settings", "help", "people-link-bedroom"])
     await step(`phone: ${f} fits`, async () => { await m.goto(`${URL_}${f}.html`, { waitUntil: "networkidle" }); if (SHOTS) await m.screenshot({ path: `${SHOTS}/phone-${f}.png` }); return m.evaluate(() => document.documentElement.scrollWidth <= innerWidth); });
   await step("phone: the menu", async () => { await m.goto(URL_); await m.getByRole("button", { name: "Menu" }).click(); await m.locator(".sidebar a", { hasText: "People" }).click(); await m.waitForURL(/people\.html/); });
+  await step("without tour.js, what's typed into a form still goes nowhere", async () => {
+    const q = await (await browser.newContext()).newPage(); await q.route("**/*.js", (r) => r.abort());
+    for (const f of ["playlist-mom-settings", "playlists-add", "people", "settings", "channels-living-room"]) {
+      const at = `${URL_}${f}.html`; await q.goto(at);
+      await q.evaluate(() => { for (const f of document.forms) { f.noValidate = true; f.querySelectorAll("input[type=text], input[type=password], input:not([type])").forEach((i) => (i.value = "typed123")); } });
+      for (let i = 0, n = await q.evaluate(() => document.forms.length); i < n; i++) { await q.evaluate((i) => document.forms[i].requestSubmit(), i); await q.waitForTimeout(30); }
+      await q.waitForTimeout(300);
+      if (q.url() !== at) throw new Error(q.url());
+    }
+    await q.context().close();
+  });
   await step("no errors, nothing fetched from elsewhere", async () => { if (problems.length) throw new Error([...new Set(problems)].slice(0, 8).join("\n     ")); });
   await browser.close();
   server.close();

@@ -219,7 +219,8 @@ for (const [file, { html, links }] of saved) {
   }
   h = h.replaceAll(DEMO, "https://tv.example.com").replaceAll(new URL(DEMO).host, "tv.example.com");
   const islands = h.includes("data-island=");
-  h = h.replace(/<head>[\s\S]*?<\/head>/, (head) => `<head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="robots" content="noindex"><meta name="theme-color" content="#101012">${head.match(/<title>[\s\S]*?<\/title>/)?.[0] ?? "<title>TV Tender</title>"}<link rel="icon" href="/favicon.svg" type="image/svg+xml"><link rel="stylesheet" href="tour.css"><script src="tour.js" defer></script>${islands ? '<script src="islands.js" defer></script>' : ""}</head>`);
+  // form-action: whatever is typed into a form stays on the page, even when tour.js did not load.
+  h = h.replace(/<head>[\s\S]*?<\/head>/, (head) => `<head><meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="form-action 'none'; base-uri 'none'; object-src 'none'"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="robots" content="noindex"><meta name="theme-color" content="#101012">${head.match(/<title>[\s\S]*?<\/title>/)?.[0] ?? "<title>TV Tender</title>"}<link rel="icon" href="/favicon.svg" type="image/svg+xml"><link rel="stylesheet" href="tour.css"><script src="tour.js" defer></script>${islands ? '<script src="islands.js" defer></script>' : ""}</head>`);
   h = h.replace(/<html/, `<html data-saved="${today}"`);
   writeFileSync(`${OUT}${file}.html`, `<!doctype html>\n${h}\n`);
 }
