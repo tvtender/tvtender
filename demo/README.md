@@ -23,3 +23,11 @@ After `npm run build` in the main folder and `npm install` in `e2e/`:
 
 Copy this folder there and follow the top of `docker-compose.yml`. Allow about 700 MB of memory.
 A new release: change the version in `docker-compose.yml`, run `docker compose up -d`, and the demo fills itself again. Run `demo/test.mjs` against that version first: `DEMO_URL=https://… node demo/test.mjs`.
+
+## The tour on the website
+
+`site/tour` is a click-through tour made from this demo: saved pages that need no server. Its files are generated, so don't edit them. To make it again after the admin changes, start the demo fresh and run:
+
+    npm install --no-save esbuild
+    node demo/tour.mjs
+    node demo/tour-test.mjs            # or with --serve, to look at it on http://127.0.0.1:3201/tour/
