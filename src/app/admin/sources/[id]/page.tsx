@@ -11,6 +11,7 @@ import { Status } from "@/components/Status";
 import { appName, ONLINE_MS } from "@/lib/activity";
 import { alertSettings } from "@/lib/alerts";
 import { timeAgo } from "@/lib/status";
+import { nextSyncText } from "@/lib/sync-interval";
 import { assignSource } from "../actions";
 import { SourceHeader } from "./SourceHeader";
 import { FeedTable } from "@/components/FeedTable";
@@ -65,7 +66,7 @@ export default async function SourceDetail({
   const source = await db.source.findUnique({
     where: { id },
     include: {
-      owner: { select: { email: true, name: true, passwordHash: true } },
+      owner: { select: { email: true, name: true, passwordHash: true, disabled: true } },
       urls: { orderBy: { priority: "asc" } },
       syncLogs: { orderBy: { startedAt: "desc" }, where: { type: "CHANNELS" }, take: 10 },
       playerLogins: { orderBy: { createdAt: "asc" } },
@@ -266,6 +267,9 @@ export default async function SourceDetail({
                 <span className="home-row-main">
                   <span className="home-row-name">Last sync, {timeAgo(lastLog.startedAt)}</span>
                   {lastLog.message && <span className="muted">{lastLog.message}</span>}
+                  {lastLog.status !== "RUNNING" && (
+                    <span className="muted">{source.enabled && !source.owner?.disabled ? nextSyncText(source) : "Paused: no syncs are scheduled"}</span>
+                  )}
                 </span>
                 <span className="as-pill"><Status tone={syncTone(lastLog.status)} label={syncLabel(lastLog.status)} /></span>
                 <span className="as-link">History</span>

@@ -1,10 +1,11 @@
-// Playlist → Settings: name, login or URL, notes, enabled, and deleting the playlist.
+// Playlist → Settings: name, login or URL, sync interval, notes, enabled, and deleting the playlist.
 import { notFound } from "next/navigation";
 import { requireAdmin } from "@/lib/auth";
 import { countFixes } from "@/lib/carry-fixes";
 import { decryptSecret } from "@/lib/crypto";
 import { db } from "@/lib/db";
 import { describePlaylistUrl } from "@/lib/m3u";
+import { SYNC_EVERY } from "@/lib/sync-interval";
 import { SubmitButton } from "@/components/SubmitButton";
 import { deleteSource, updateSource } from "../../actions";
 import { SourceHeader } from "../SourceHeader";
@@ -72,6 +73,14 @@ export default async function SourceSettings({
                   </label>
                 </>
               )}
+              <label>
+                Sync channels every
+                <select name="syncEveryHours" defaultValue={source.syncEveryHours}>
+                  {SYNC_EVERY.map((o) => (
+                    <option key={o.hours} value={o.hours}>{o.label}</option>
+                  ))}
+                </select>
+              </label>
             </div>
             <div className="edit-grid pair">
               {isM3u ? (

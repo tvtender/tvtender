@@ -105,6 +105,7 @@ export default async function PeoplePage({
             lastError: true,
             lastCheckedAt: true,
             lastSyncAt: true,
+            syncEveryHours: true,
             urls: { select: { lastOkAt: true, lastError: true } },
           },
         },

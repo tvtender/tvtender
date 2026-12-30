@@ -277,7 +277,8 @@ all with comments.
   TVs load them from their source, and TV Tender stores and serves no images.
 - **Plain-language status** for each person ("working normally", "your provider is having problems, nothing to
   change on your TV", "expired") with a "Check now" button. Xtream accounts get a light check every hour (one
-  API call; no stream, no connection used). Channels resync and guides refresh every 12 hours.
+  API call; no stream, no connection used). Channels resync and guides refresh every 12 hours;
+  each playlist can sync its channels every 6, 12 or 24 hours, or weekly, instead.
 - **Groups of people** (Family, Friends…) to filter People and Playlists.
 - **Setup link for a TV**: a page for the phone of whoever is at the TV (link or QR code), with the steps for its app
   and everything to type in. It stops working once the TV connects.

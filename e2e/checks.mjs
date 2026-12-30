@@ -272,6 +272,31 @@ export async function runChecks({ base: B, provider: PROV, shotsDir: SHOTS, chan
     plain = await addPlaylist({ type: "M3U", name: "Local plain", url: `${PROV}/plain.m3u` });
     return `${await waitForChannels(plain, 2)} channels`;
   });
+  await step("Sync interval: 12 hours at first; weekly is saved and Overview says when the next sync is", async () => {
+    const select = page.locator('select[name="syncEveryHours"]');
+    const nextSync = () => innerTextOf(page.locator(".sync-log > summary"));
+    // The playlist's sync has to be finished: while it runs there's no next one to show.
+    await page.goto(`${B}/admin/sources/${plain}`);
+    await until(async () => /Next sync in about 12 hours/.test(await nextSync()), "Overview doesn't say 12 hours", 20_000);
+    const save = async (hours) => {
+      await page.goto(`${B}/admin/sources/${plain}/settings`);
+      await select.selectOption(hours);
+      await Promise.all([page.waitForURL(/ok=saved/), page.getByRole("button", { name: "Save", exact: true }).click()]);
+      await page.goto(`${B}/admin/sources/${plain}/settings`);
+      expect((await select.inputValue()) === hours, `interval after saving ${hours}: ${await select.inputValue()}`);
+    };
+    await save("168");
+    await shot("02e-sync-interval");
+    await page.goto(`${B}/admin/sources/${plain}`);
+    expect(/Next sync in about 7 days/.test(await nextSync()), `Overview: ${await nextSync()}`);
+    await shot("02f-next-sync");
+    // An Xtream playlist has its own form.
+    await page.goto(`${B}/admin/sources/${alice}/settings`);
+    expect((await select.inputValue()) === "12", "Alice's interval changed too");
+    await shot("02g-sync-interval-xtream");
+    await save("12");
+    return "saved, shown on Overview, other playlists unchanged";
+  });
   await step("Wrong Xtream password shows a clear error", async () => {
     const id = await addPlaylist({ type: "XTREAM", name: "Broken", urls: PROV, username: "alice", password: "nope" });
     const t = await text();

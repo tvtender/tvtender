@@ -354,7 +354,7 @@ export default async function SettingsPage({ searchParams }: { searchParams: Pro
             <th>Plain-http address for TV apps</th>
             <td>{playerHttpUrl() ?? <span className="muted">not set (PLAYER_HTTP_URL)</span>}</td>
           </tr>
-          <tr><th>Channel sync</th><td>every 12 hours per playlist</td></tr>
+          <tr><th>Channel sync</th><td>every 12 hours, or as set on a playlist&apos;s Settings tab</td></tr>
           <tr><th>Account check</th><td>every hour</td></tr>
           <tr>
             <th>Guide refresh</th>

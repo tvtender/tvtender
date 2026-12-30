@@ -53,5 +53,5 @@ if (process.env.NEXT_PHASE !== "phase-production-build" && process.env.DISABLE_S
         .finally(() => (busy = false));
     }, guideEvery).unref();
   }
-  console.log("[scheduler] channel + guide scheduler started (checks every 15 min, refresh after 12 h, status check hourly)");
+  console.log("[scheduler] channel + guide scheduler started (checks every 15 min, guides refresh after 12 h, channels as set per playlist, status check hourly)");
 }

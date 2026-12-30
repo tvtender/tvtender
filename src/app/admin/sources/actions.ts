@@ -10,6 +10,7 @@ import { requireAdmin } from "@/lib/auth";
 import { encryptSecret } from "@/lib/crypto";
 import { db } from "@/lib/db";
 import { startChannelSync, testSource } from "@/lib/sync";
+import { syncEveryFrom } from "@/lib/sync-interval";
 import { parseServerInput } from "@/lib/xtream";
 
 const MAX_URLS = 20;
@@ -140,6 +141,7 @@ export async function updateSource(formData: FormData) {
   const admin = await requireAdmin();
   const id = String(formData.get("id") ?? "");
   const name = String(formData.get("name") ?? "").trim().slice(0, 80);
+  const syncEveryHours = syncEveryFrom(formData.get("syncEveryHours"));
   const kind = await db.source.findUniqueOrThrow({ where: { id }, select: { type: true, name: true } });
   if (kind.type === "M3U") {
     const raw = String(formData.get("url") ?? "").trim();
@@ -152,11 +154,12 @@ export async function updateSource(formData: FormData) {
         name: name || kind.name,
         notes: notesFrom(formData),
         enabled: formData.get("enabled") === "on",
+        syncEveryHours,
         maxConnections: Number.isSafeInteger(max) && max > 0 ? Math.min(max, 99) : null,
         ...(url ? { playlistUrlEnc: encryptSecret(url.toString()) } : {}),
       },
     });
-    await audit(admin.userId, "source.update", id, { type: "M3U", urlChanged: !!url });
+    await audit(admin.userId, "source.update", id, { type: "M3U", urlChanged: !!url, syncEveryHours });
     redirect(`/admin/sources/${id}/settings?ok=saved`);
   }
   const username = String(formData.get("username") ?? "").trim();
@@ -177,6 +180,7 @@ export async function updateSource(formData: FormData) {
         username: username || existing.username,
         ...(password ? { passwordEnc: encryptSecret(password) } : {}),
         enabled,
+        syncEveryHours,
       },
     }),
     db.sourceUrl.deleteMany({ where: { sourceId: id, url: { notIn: parsed.urls } } }),
@@ -186,7 +190,7 @@ export async function updateSource(formData: FormData) {
         : db.sourceUrl.create({ data: { sourceId: id, url, priority } }),
     ),
   ]);
-  await audit(admin.userId, "source.update", id, { urls: parsed.urls.length, passwordChanged: !!password, enabled });
+  await audit(admin.userId, "source.update", id, { urls: parsed.urls.length, passwordChanged: !!password, enabled, syncEveryHours });
   redirect(`/admin/sources/${id}/settings?ok=saved`);
 }
 

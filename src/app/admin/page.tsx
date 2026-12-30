@@ -29,6 +29,7 @@ const statusSelect = {
   lastError: true,
   lastCheckedAt: true,
   lastSyncAt: true,
+  syncEveryHours: true,
   urls: { select: { lastOkAt: true, lastError: true } },
 } as const;
 

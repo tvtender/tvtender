@@ -70,6 +70,7 @@ export async function SourceHeader({ id, tab, messages = {} }: { id: string; tab
       expiresAt: true,
       lastError: true,
       lastSyncAt: true,
+      syncEveryHours: true,
       lastCheckedAt: true,
       shortListAt: true,
       shortListDetail: true,

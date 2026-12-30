@@ -9,6 +9,7 @@ import { decryptSecret, encryptSecret } from "./crypto";
 import { db, refreshStats } from "./db";
 import { downloadTo } from "./epg/xmltv";
 import { addressSecrets, redactLogin } from "./redact";
+import { syncIsDue } from "./sync-interval";
 import { PlaylistError, readPlaylist, streamIdFor, type PlaylistEntry } from "./m3u";
 import {
   getAccountInfo,
@@ -21,7 +22,6 @@ import {
 } from "./xtream";
 
 const BATCH = 1000;
-const RESYNC_AFTER_MS = 12 * 3_600_000;
 const STALE_RUN_MS = 30 * 60_000;
 /** A much shorter list is believed after this long: the provider has really dropped the channels. */
 const SHORT_LIST_MS = 3 * 86_400_000;
@@ -660,15 +660,11 @@ export function startChannelSync(sourceId: string, afterRunning = false, acceptS
 
 /** Runs due syncs one after another. Called on a timer from instrumentation.ts. */
 export async function runDueSyncs() {
-  const due = await db.source.findMany({
-    where: {
-      enabled: true,
-      AND: [{ OR: [{ ownerUserId: null }, { owner: { disabled: false } }] }],
-      OR: [{ lastSyncAt: null }, { lastSyncAt: { lt: new Date(Date.now() - RESYNC_AFTER_MS) } }],
-    },
-    select: { id: true },
+  const sources = await db.source.findMany({
+    where: { enabled: true, OR: [{ ownerUserId: null }, { owner: { disabled: false } }] },
+    select: { id: true, type: true, syncEveryHours: true, lastSyncAt: true, lastError: true, shortListAt: true },
   });
-  for (const s of due) {
+  for (const s of sources.filter((s) => syncIsDue(s))) {
     // Don't hammer a source whose last attempt failed recently.
     const recentFail = await db.syncLog.findFirst({
       where: { sourceId: s.id, type: "CHANNELS", status: "ERROR", startedAt: { gt: new Date(Date.now() - 60 * 60_000) } },

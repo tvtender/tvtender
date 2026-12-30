@@ -258,7 +258,7 @@ export default async function HelpPage() {
             The provider&apos;s &quot;streams at once&quot; limit counts every TV on that playlist, so two TVs on a one-stream
             subscription can&apos;t watch at the same time.
           </li>
-          <li>Channel lists and the guide refresh every 12 hours; Xtream logins and expiry dates are checked hourly.</li>
+          <li>Channel lists and the guide refresh every 12 hours (a playlist&apos;s Settings tab can change how often its channels do); Xtream logins and expiry dates are checked hourly.</li>
           <li>Hidden categories disappear from every player on that playlist.</li>
         </ul>
         <div className="help-legend">

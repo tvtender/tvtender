@@ -18,11 +18,12 @@ export type StatusInput = {
   lastError: string | null;
   lastCheckedAt: Date | null;
   lastSyncAt: Date | null;
+  syncEveryHours: number;
   urls: { lastOkAt: Date | null; lastError: string | null }[];
 };
 
-// Xtream sources are checked hourly and M3U ones at each 12-hour sync; allow for a missed run.
-const STALE_MS = { XTREAM: 3 * 3_600_000, M3U: 26 * 3_600_000 };
+// Xtream sources are checked hourly and M3U ones only when they sync; allow for some missed runs.
+const staleMs = (s: StatusInput) => (s.type === "XTREAM" ? 3 : s.syncEveryHours + 14) * 3_600_000;
 
 const latest = (...dates: (Date | null | undefined)[]) =>
   dates.reduce<Date | null>((a, d) => (d && (!a || d > a) ? d : a), null);
@@ -67,7 +68,7 @@ export function serviceStatus(s: StatusInput, contact: string | null, now = new 
       checkedAt,
     };
   }
-  if (now.getTime() - checkedAt.getTime() > STALE_MS[s.type]) {
+  if (now.getTime() - checkedAt.getTime() > staleMs(s)) {
     return {
       level: "unknown",
      

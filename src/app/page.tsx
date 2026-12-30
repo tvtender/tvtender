@@ -41,6 +41,7 @@ export default async function Home({ searchParams }: { searchParams: Promise<{ e
         lastError: true,
         lastCheckedAt: true,
         lastSyncAt: true,
+        syncEveryHours: true,
         urls: { select: { lastOkAt: true, lastError: true } },
         _count: { select: { playerLogins: { where: { revokedAt: null } } } },
       },

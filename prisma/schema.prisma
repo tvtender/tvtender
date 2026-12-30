@@ -120,6 +120,8 @@ model Source {
   streamsFullDetail String?
   expiresAt         DateTime?
   lastSyncAt        DateTime?
+  /// Hours between channel syncs: one of SYNC_EVERY in src/lib/sync-interval.ts.
+  syncEveryHours    Int        @default(12)
   /// When the provider was last contacted (sync, test, hourly check or "Check now"), success or not.
   lastCheckedAt     DateTime?
   /// Last connection/sync error shown in the admin UI; cleared on success.

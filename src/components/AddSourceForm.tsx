@@ -89,7 +89,7 @@ export function AddSourceForm({
         <p className="hint" style={{ margin: 0, flex: 1, minWidth: 220 }}>
           {m3u ? (
             <>
-              Channels refresh every 12 hours; movies and series are skipped. A <code>get.php?username=…&amp;password=…</code>{" "}
+              Channels refresh every 12 hours (you can change that later); movies and series are skipped. A <code>get.php?username=…&amp;password=…</code>{" "}
               link is added as Xtream Codes when that login works. The URL is stored encrypted.
             </>
           ) : (
