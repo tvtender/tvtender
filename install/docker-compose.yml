@@ -57,7 +57,7 @@ services:
   # (read applier.sh). It listens on no port. Host networking only lets it see this server's addresses and
   # which ports are taken. Leave it out and everything else works; Settings → Network just can't make changes.
   applier:
-    image: docker:29.10.0-cli
+    image: docker:29.10.2-cli
     restart: unless-stopped
     init: true
     network_mode: host
